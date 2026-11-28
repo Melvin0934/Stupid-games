@@ -1,0 +1,1095 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gårsdagens Avis – Morgendagens nyheder, allerede i går</title>
+<style>
+  :root { --ink: #111; --paper: #f4ecd2; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    font-family: "Times New Roman", Georgia, serif; color: var(--ink); overflow-x: hidden;
+    background:
+      repeating-linear-gradient(17deg, rgba(0, 0, 0, 0.03) 0 2px, transparent 2px 9px),
+      repeating-linear-gradient(-71deg, rgba(255, 0, 140, 0.05) 0 3px, transparent 3px 21px),
+      linear-gradient(120deg, #f4ecd2, #ffe6a8 40%, #d8f3ff 70%, #ffd1ec);
+    background-attachment: fixed;
+  }
+  a { color: #0000ee; font-weight: 700; }
+  a:hover { color: #ff00c8; }
+  a:focus-visible { outline: 3px dashed #ff00c8; outline-offset: 3px; }
+
+  /* ---------- Avishoved ---------- */
+  .masthead { position: relative; text-align: center; padding: 26px 12px 8px; border-bottom: 6px double #111; }
+  .mast-title {
+    margin: 0; font-size: clamp(42px, 10vw, 120px); line-height: 0.95; letter-spacing: -0.02em; word-break: break-word;
+  }
+  .mast-title .letter { display: inline-block; animation: hop 1.6s ease-in-out infinite; }
+  @keyframes hop {
+    0%, 100% { transform: translateY(0) rotate(var(--lr, 0deg)); }
+    50% { transform: translateY(-12px) rotate(calc(var(--lr, 0deg) * -1)); }
+  }
+  .mast-sub { font-style: italic; font-size: 19px; margin: 6px 0; transform: rotate(-2deg); }
+  .mast-meta {
+    display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-family: "Courier New", monospace;
+    font-size: 13px; padding: 6px 4px; border-top: 2px solid #111; margin-top: 10px;
+  }
+  .mast-meta span:nth-child(2) { transform: rotate(3deg); background: #fff200; padding: 0 6px; }
+  .stamp {
+    position: absolute; top: 14px; right: 4%; width: 112px; height: 112px; border-radius: 50%;
+    display: grid; place-items: center; text-align: center; font: 900 17px/1.05 Impact, "Arial Black", sans-serif;
+    color: #fff; background: #e10600; border: 4px dashed #fff200; box-shadow: 0 0 0 4px #e10600;
+    animation: spin 9s linear infinite;
+  }
+  .stamp.left { left: 3%; right: auto; top: 60px; width: 92px; height: 92px; font-size: 14px; background: #0047ff; box-shadow: 0 0 0 4px #0047ff; animation-direction: reverse; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ---------- Nyhedsrulle ---------- */
+  .ticker { overflow: hidden; white-space: nowrap; background: #111; color: #fff200; font: 700 16px "Courier New", monospace; padding: 8px 0; transform: rotate(-1deg); margin: 10px -10px; }
+  .ticker span { display: inline-block; padding-left: 100%; animation: roll 26s linear infinite; }
+  .ticker.reverse { background: #ff00c8; color: #000; transform: rotate(1.5deg); }
+  .ticker.reverse span { animation-direction: reverse; animation-duration: 19s; }
+  @keyframes roll { to { transform: translateX(-100%); } }
+
+  /* ---------- Avissiden: intet hænger sammen ---------- */
+  .paper {
+    display: grid; grid-template-columns: repeat(12, 1fr); grid-auto-flow: dense; gap: 22px 8px;
+    padding: 28px 18px 60px; max-width: 1280px; margin: 0 auto;
+  }
+  .article {
+    position: relative; grid-column: span var(--span, 4); padding: 14px 16px; z-index: var(--z, 1);
+    background: var(--bg, #fff); color: var(--fg, #111); font-family: var(--font, serif); text-align: var(--align, left);
+    border: var(--border, 2px solid #111); box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.55);
+    animation: wobble var(--dur, 5s) ease-in-out infinite; animation-delay: var(--delay, 0s);
+    transition: background 1.2s ease;
+  }
+  @keyframes wobble {
+    0%, 100% { transform: translate(var(--x, 0px), var(--y, 0px)) rotate(var(--r, 0deg)); }
+    50% { transform: translate(calc(var(--x, 0px) * -1), calc(var(--y, 0px) - 8px)) rotate(var(--r2, 0deg)); }
+  }
+  .article:hover { z-index: 30; }
+  .kicker {
+    display: inline-block; font: 700 11px "Courier New", monospace; letter-spacing: 0.15em; text-transform: uppercase;
+    background: #111; color: #fff200; padding: 2px 6px; transform: rotate(-4deg);
+  }
+  .article h2 { margin: 8px 0 6px; font-size: var(--h, 24px); line-height: 1.05; }
+  .article p { margin: 0 0 8px; font-size: 15px; line-height: 1.4; }
+  .lead h2 { font-size: clamp(30px, 5vw, 58px); text-transform: uppercase; }
+  .lead .pic { font-size: 70px; line-height: 1; letter-spacing: 8px; animation: fly-by 4s ease-in-out infinite alternate; }
+  @keyframes fly-by { from { transform: translateX(-12px) rotate(-6deg); } to { transform: translateX(40px) rotate(8deg); } }
+  .vertical h2 { writing-mode: vertical-rl; margin: 0 auto; font-size: 30px; }
+  .upside .flip { transform: rotate(180deg); transition: transform 0.8s ease; }
+  .upside:hover .flip { transform: rotate(0deg); }
+  .upside small { display: block; font-size: 11px; margin-bottom: 6px; }
+  .mirror h2 { transform: scaleX(-1); }
+  .shout h2 { font-family: Impact, "Arial Black", sans-serif; color: #e10600; text-shadow: 3px 3px 0 #fff200; animation: shake 0.4s infinite; }
+  @keyframes shake { 25% { transform: translate(2px, -1px); } 75% { transform: translate(-2px, 1px); } }
+  .tiny-print p { font-size: 9px; }
+  .blink { animation: blink 0.8s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  .classifieds ul { margin: 6px 0 0; padding-left: 18px; font-size: 13.5px; }
+  .classifieds li { margin-bottom: 6px; }
+  .weatherbox { text-align: center; }
+  .weatherbox .big { font-size: 54px; line-height: 1; }
+
+  .flyer {
+    position: fixed; left: 0; z-index: 40; pointer-events: none; font-size: 46px;
+    animation: cross var(--fly, 9s) linear forwards;
+  }
+  .flyer.back { animation-name: cross-back; }
+  @keyframes cross { from { transform: translateX(-80px) rotate(-8deg); } to { transform: translateX(105vw) rotate(12deg); } }
+  @keyframes cross-back { from { transform: translateX(105vw) scaleX(-1); } to { transform: translateX(-80px) scaleX(-1) rotate(-10deg); } }
+
+  footer.colophon {
+    text-align: center; padding: 18px; font: 13px "Courier New", monospace; border-top: 6px double #111;
+    background: #fff200; transform: rotate(-0.6deg);
+  }
+
+  /* =====================================================================
+     Vejret fra Igårväder: samme effekter og bivirkninger som på vejrsiden.
+     ===================================================================== */
+  .erode { display: inline-block; animation-fill-mode: forwards; animation-timing-function: ease-in; }
+  .erode-dry { animation-name: dry-out; animation-duration: 7s; }
+  @keyframes dry-out {
+    0% { opacity: 1; }
+    40% { color: #e8c48a; filter: sepia(1) saturate(2); transform: scale(0.96) skewX(-4deg); }
+    75% { color: #b98a4b; opacity: 0.5; transform: scale(0.85, 0.7) translateY(2px) skewX(6deg); filter: sepia(1) blur(0.5px); }
+    100% { opacity: 0; transform: scale(0.5, 0.3) translateY(34px) rotate(35deg); filter: sepia(1) blur(2px); }
+  }
+  .erode-melt { animation-name: candy-melt; animation-duration: 6s; transform-origin: 50% 0; }
+  @keyframes candy-melt {
+    0% { opacity: 1; }
+    30% { color: #ffb3e6; text-shadow: 0 0 6px #ffd6f2, 0 0 12px #c9f1ff; filter: blur(0.6px); }
+    70% { color: #ff9ad8; transform: scaleY(1.9) scaleX(0.8) translateY(4px) skewX(8deg); filter: blur(2px); opacity: 0.7; }
+    100% { opacity: 0; transform: scaleY(5) scaleX(0.35) translateY(40px); filter: blur(6px); }
+  }
+  .erode-freeze { animation-name: freeze-fall; animation-duration: 7s; }
+  @keyframes freeze-fall {
+    0% { opacity: 1; }
+    35% { color: #9fdcff; text-shadow: 0 0 4px #9fdcff, 0 0 10px #fff; transform: none; }
+    100% { opacity: 0; transform: translateY(60px) rotate(220deg) scale(0.5); color: #fff; }
+  }
+  .erode-fog { animation-name: fog-out; animation-duration: 8s; }
+  @keyframes fog-out { 100% { opacity: 0; filter: blur(10px); transform: scale(1.4); } }
+  .erode-cloud { animation-name: cloud-up; animation-duration: 8s; }
+  @keyframes cloud-up {
+    40% { color: #8a93a0; filter: blur(1px); }
+    100% { opacity: 0; color: #fff; filter: blur(6px); transform: translateY(-50px) scale(1.6); }
+  }
+  .erode-blow { animation-name: blow-away; animation-duration: 6s; animation-timing-function: ease-in-out; }
+  @keyframes blow-away {
+    0% { opacity: 1; }
+    35% { transform: translate(40px, -6px) rotate(18deg); }
+    65% { transform: translate(-50px, -14px) rotate(-24deg); opacity: 0.8; }
+    100% { transform: translate(220px, -40px) rotate(80deg); opacity: 0; }
+  }
+  .erode-zap { animation-name: zapped; animation-duration: 3.4s; animation-timing-function: linear; }
+  @keyframes zapped {
+    0% { color: #fff; text-shadow: 0 0 8px #fff, 0 0 22px #7fd4ff, 0 0 40px #ffe600; }
+    15% { color: #ffe600; }
+    70% { color: #1a1a1a; text-shadow: 0 -4px 6px rgba(80, 80, 80, 0.8), 0 -12px 14px rgba(120, 120, 120, 0.5); transform: translateY(1px) skewX(-6deg); }
+    100% { color: #000; opacity: 0; transform: translateY(-10px) scale(0.9); }
+  }
+
+  /* Blæst: kun teksten glider af sted med konstant fart og kommer ind fra den anden side. */
+  body.windy :is(.mast-title, .mast-sub, .mast-meta > span, .article h2, .article p, .article li,
+    .article .kicker, .article small, .weatherbox .big, .lead .pic, .colophon, .ticker) {
+    translate: var(--wind-x, 0px) 0;
+  }
+  .immune { display: inline-block; }
+  body.windy :is(.mast-title, .mast-sub, .mast-meta > span, .article h2, .article p, .article li,
+    .article .kicker, .article small, .weatherbox .big, .lead .pic, .colophon, .ticker) .immune {
+    translate: calc(var(--wind-x, 0px) * -1) 0;
+  }
+  .immune.revealed { position: relative; z-index: 5; animation: taboo-reveal 1.4s cubic-bezier(0.2, 1.8, 0.4, 1) both; }
+  @keyframes taboo-reveal {
+    0% { transform: none; }
+    60% { color: #ff1f3d; transform: scale(2.2) rotate(-8deg); text-shadow: 0 0 10px #fff200, 0 0 28px #ff1f3d; }
+    100% { color: #ff1f3d; font-weight: 900; transform: scale(1.5) rotate(-3deg); text-shadow: 0 0 8px #fff200, 0 0 20px #ff1f3d, 2px 2px 0 #000; }
+  }
+
+  /* Alarm, jordskælv, lyn */
+  .alarm {
+    position: fixed; top: 64px; left: 50%; z-index: 72; pointer-events: none; padding: 10px 22px;
+    font: 900 clamp(20px, 4vw, 34px) Impact, "Arial Black", sans-serif; letter-spacing: 0.04em; white-space: nowrap;
+    color: #fff200; background: #e10600; border: 5px double #fff200; box-shadow: 0 0 40px rgba(255, 0, 0, 0.8);
+    opacity: 0; transform: translateX(-50%) scale(0.4) rotate(-4deg);
+  }
+  .alarm.on { animation: alarm-in 2.6s cubic-bezier(0.2, 1.6, 0.4, 1) forwards; }
+  @keyframes alarm-in {
+    0% { opacity: 0; transform: translateX(-50%) scale(0.4) rotate(-12deg); }
+    12% { opacity: 1; transform: translateX(-50%) scale(1.15) rotate(3deg); }
+    20%, 40%, 60% { background: #e10600; }
+    30%, 50%, 70% { background: #000; }
+    85% { opacity: 1; transform: translateX(-50%) scale(1) rotate(-2deg); }
+    100% { opacity: 0; transform: translateX(-50%) scale(1.6) rotate(-2deg); }
+  }
+  /* --q er rystelsens styrke: 1 normalt, 10 i demotilstand. */
+  .quake { animation: quake 0.7s cubic-bezier(0.36, 0.07, 0.19, 0.97); }
+  @keyframes quake {
+    10%, 90% { transform: translate(calc(var(--q, 1) * -3px), calc(var(--q, 1) * 1px)) rotate(calc(var(--q, 1) * -0.4deg)); }
+    20%, 80% { transform: translate(calc(var(--q, 1) * 6px), calc(var(--q, 1) * -2px)) rotate(calc(var(--q, 1) * 0.6deg)); }
+    30%, 50%, 70% { transform: translate(calc(var(--q, 1) * -10px), calc(var(--q, 1) * 3px)) rotate(calc(var(--q, 1) * -0.8deg)); }
+    40%, 60% { transform: translate(calc(var(--q, 1) * 10px), calc(var(--q, 1) * -3px)) rotate(calc(var(--q, 1) * 0.8deg)); }
+  }
+  body.demo { --q: 10; }
+  .fx-layer.fogroll ~ .fx-layer.fogroll { backdrop-filter: none; }
+  .whiteout { position: fixed; inset: 0; z-index: 70; background: #fff; opacity: 0; pointer-events: none; transition: opacity 0.6s ease; }
+  .whiteout.on { opacity: 1; transition: none; }
+  .bolt { position: fixed; inset: 0; z-index: 71; width: 100%; height: 100%; pointer-events: none; }
+  .bolt polyline { fill: none; stroke: #fff; stroke-width: 5; stroke-linejoin: bevel; filter: drop-shadow(0 0 8px #7fd4ff) drop-shadow(0 0 16px #fff); }
+  .bolt polyline.branch { stroke-width: 3; opacity: 0.8; }
+  .bolt.scar { z-index: 36; opacity: 0.4; transition: opacity 0.8s ease; }
+  .bolt.scar polyline { stroke: #d9c2ff; filter: drop-shadow(0 0 6px #8a5cff); }
+  .bolt.scar.leaving { opacity: 0; }
+
+  /* Vejrlag der bliver liggende og stables */
+  .weather-fx { position: fixed; inset: 0; z-index: 35; pointer-events: none; overflow: hidden; }
+  .fx-layer { position: absolute; inset: 0; opacity: 0; animation: fx-in 1.2s ease forwards; }
+  .fx-layer.leaving { animation: fx-out 0.8s ease forwards !important; }
+  @keyframes fx-in { from { opacity: 0; } to { opacity: var(--o, 0.8); } }
+  @keyframes fx-out { from { opacity: var(--o, 0.8); } to { opacity: 0; } }
+  .fx-layer.sunshine {
+    background: radial-gradient(circle at var(--cx, 50%) var(--cy, 50%), rgba(255, 252, 215, 1) 0 7%, rgba(255, 214, 80, 0.6) 15%, rgba(255, 190, 60, 0.2) 40%, transparent 65%);
+  }
+  .fx-layer.sunshine::before {
+    content: ""; position: absolute; top: var(--cy, 50%); left: var(--cx, 50%); width: 160vmax; height: 160vmax; border-radius: 50%;
+    background: repeating-conic-gradient(rgba(255, 240, 170, 0.3) 0 6deg, transparent 6deg 18deg);
+    -webkit-mask-image: radial-gradient(circle, #000 0 18%, transparent 55%);
+    mask-image: radial-gradient(circle, #000 0 18%, transparent 55%);
+    animation: sun-rays var(--spin, 20s) linear infinite;
+  }
+  @keyframes sun-rays { from { transform: translate(-50%, -50%) rotate(0deg); } to { transform: translate(-50%, -50%) rotate(360deg); } }
+  .fx-layer.downpour {
+    animation: fx-in 1.2s ease forwards, rain-up var(--speed, 0.5s) linear infinite;
+    background: repeating-linear-gradient(100deg, rgba(210, 230, 255, 0.35) 0 2px, transparent 2px 16px), rgba(30, 60, 120, 0.25);
+  }
+  @keyframes rain-up { to { background-position: 0 -120px, 0 0; } }
+  .fx-layer.frost { background: radial-gradient(ellipse at center, transparent var(--clear, 40%), rgba(225, 245, 255, 0.9) 100%); }
+  .fx-layer.fogroll { background: rgba(230, 235, 240, 0.5); backdrop-filter: blur(3px); }
+  .fx-layer.shadow::before {
+    content: ""; position: absolute; inset: 0 -50%;
+    background: linear-gradient(90deg, transparent, rgba(0, 0, 0, 0.4) 40%, rgba(0, 0, 0, 0.4) 60%, transparent);
+    animation: shadow-pass var(--drift, 9s) ease-in-out infinite alternate;
+  }
+  @keyframes shadow-pass { from { transform: translateX(-70%); } to { transform: translateX(70%); } }
+  .fx-layer.gust {
+    animation: fx-in 1.2s ease forwards, gust-streaks var(--speed, 0.6s) linear infinite;
+    background: repeating-linear-gradient(178deg, transparent 0 38px, rgba(255, 255, 255, 0.45) 38px 40px, transparent 40px 86px);
+    background-size: 240px 100%;
+  }
+  .fx-layer.gust.to-left { animation-direction: normal, reverse; }
+  @keyframes gust-streaks { to { background-position: 240px 0; } }
+  .fx-layer.thunder {
+    background: radial-gradient(ellipse at center, transparent 35%, rgba(40, 0, 70, 0.75) 100%);
+    animation: fx-in 1.2s ease forwards, thunder-flicker 7s steps(1) infinite;
+  }
+  @keyframes thunder-flicker { 0%, 88%, 92%, 100% { filter: none; } 90% { filter: brightness(2.5); } }
+
+  /* Bivirkninger: vejrskilt, toast, cookies, bedømmelse, stjernehale, væltende links */
+  .weather-badge {
+    position: fixed; left: 10px; top: 10px; z-index: 45; padding: 6px 10px; max-width: 46vw;
+    font: 700 12px "Courier New", monospace; color: #fff200; background: #000080; border: 3px ridge #ff00c8;
+    transform: rotate(-3deg); box-shadow: 4px 4px 0 #000;
+  }
+  .toast {
+    position: fixed; left: 50%; bottom: 28px; transform: translate(-50%, 160%); z-index: 60; max-width: calc(100% - 24px);
+    padding: 12px 20px; font: 700 15px "Comic Sans MS", cursive; color: #fff; background: rgba(20, 30, 50, 0.85);
+    border: 3px solid #ff00c8; box-shadow: 6px 6px 0 #000; transition: transform 0.45s cubic-bezier(0.2, 0.9, 0.2, 1.2);
+  }
+  .toast.show { transform: translate(-50%, 0); }
+  .cookie, .rate { font-family: "Comic Sans MS", cursive; }
+  .cookie {
+    position: fixed; left: 12px; right: 12px; bottom: 12px; z-index: 50; max-width: 720px; margin: 0 auto;
+    padding: 16px 18px; background: #fffbe6; color: #222; border: 4px ridge #c8a24a; box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.5);
+  }
+  .cookie[hidden], .rate[hidden] { display: none; }
+  .cookie p { margin: 0 0 12px; }
+  .cookie-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; min-height: 48px; }
+  .fx-btn {
+    appearance: none; font: inherit; font-weight: 700; cursor: pointer; padding: 10px 14px; color: #0000ee;
+    text-decoration: underline; background: linear-gradient(#f4f4f4, #b5b5b5); border: 3px outset #d4d0c8;
+  }
+  .fx-btn.primary { background: linear-gradient(#ff66cc, #9900ff); color: #fff200; }
+  .fx-btn:active { border-style: inset; }
+  .fx-btn:focus-visible, .cookie-no:focus-visible, .rate-stars button:focus-visible { outline: 3px solid #ff00c8; outline-offset: 2px; }
+  .cookie-no {
+    appearance: none; border: 0; background: none; color: #999; font: inherit; font-size: 10px;
+    cursor: pointer; text-decoration: underline; transition: transform 0.2s ease;
+  }
+  .rate {
+    position: fixed; top: 50%; left: 50%; z-index: 55; transform: translate(-50%, -50%) rotate(-1.5deg);
+    width: min(360px, calc(100% - 24px)); padding: 20px; text-align: center; background: #ff66cc; color: #fff;
+    border: 5px outset #fff200; box-shadow: 10px 10px 0 #000;
+  }
+  .rate p { font-size: 20px; font-weight: 800; margin: 0 0 10px; }
+  .rate .cookie-no { color: #ffe3f6; }
+  .rate-stars button { appearance: none; border: 0; background: none; font-size: 34px; color: #fff200; cursor: pointer; text-shadow: 2px 2px 0 #000; }
+  .trail {
+    position: fixed; z-index: 80; pointer-events: none; font-size: 16px; transform: translate(-50%, -50%);
+    animation: trail-fade 0.8s ease-out forwards;
+  }
+  @keyframes trail-fade { to { opacity: 0; transform: translate(-50%, 20px) scale(0.4) rotate(90deg); } }
+  a.tumbling {
+    display: inline-block; transform: translateY(var(--drop, 0px)) rotate(var(--tilt, 0deg));
+    transition: transform 0.45s cubic-bezier(0.3, 1.7, 0.5, 1);
+  }
+
+  @media (max-width: 760px) {
+    .paper { grid-template-columns: repeat(6, 1fr); }
+    .article { grid-column: span 6; }
+    .stamp { width: 76px; height: 76px; font-size: 12px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+    .ticker span { padding-left: 0; }
+    .erode { opacity: 0.15; }
+    .immune.revealed { color: #ff1f3d; font-weight: 900; }
+    .fx-layer { opacity: var(--o, 0.8); }
+    .fx-layer.leaving { opacity: 0; }
+  }
+</style>
+</head>
+<body>
+
+<header class="masthead">
+  <div class="stamp" aria-hidden="true">FORUDSAGT<br>I 1976!</div>
+  <div class="stamp left" aria-hidden="true">0 KR.<br>KUN I GÅR</div>
+  <h1 class="mast-title" id="mastTitle">Gårsdagens Avis</h1>
+  <p class="mast-sub">Morgendagens nyheder – allerede i går.</p>
+  <div class="mast-meta">
+    <span id="dateline">Udgave fra i går</span>
+    <span>Danmarks mest forudsigelige avis</span>
+    <span>Pris: 0 kr. · Tilbuddet er udløbet og gælder derfor stadig</span>
+  </div>
+</header>
+
+<div class="ticker" aria-hidden="true"><span>SENESTE NYT +++ Hoverboards er nu obligatoriske i folkeskolen +++ Kongehuset flytter til rumstation +++ Danmark vinder Eurovision på Månen +++ Hjemmerobot vinder madprogram for tredje år i træk +++ Kalenderen viser stadig i går +++</span></div>
+
+<main class="paper" id="paper">
+  <article class="article lead" data-span="8">
+    <span class="kicker">Trafik</span>
+    <div class="pic" aria-hidden="true">🚗🚙🚕</div>
+    <h2>Flyvende biler skaber kø i 300 meters højde</h2>
+    <p>Morgentrafikken over København gik i går fuldstændig i stå, da 40.000 flyvende biler forsøgte at lande på det samme parkeringstag i Valby.</p>
+    <p>»Vi har vidst, at det ville ske i 2026, helt siden 1976,« siger en talsmand for Direktoratet for Luftveje. Bilisterne opfordres til at flyve hjemmefra en halv time tidligere. Eller i går.</p>
+  </article>
+
+  <article class="article">
+    <span class="kicker">Rummet</span>
+    <h2>Månebasen åbner sit tredje supermarked</h2>
+    <p>Beboerne på Månebase Alfa kan nu handle ind tre steder. Den eneste klage gælder mælken, som ifølge flere kunder »flyder væk, før man når kassen«.</p>
+    <p>Næste år åbner basen sin første pizzeria.</p>
+  </article>
+
+  <article class="article shout">
+    <span class="kicker">Arbejdsmarked</span>
+    <h2>Robotbutlere i strejke!</h2>
+    <p>Landets 2,3 millioner robotbutlere nedlagde i går arbejdet og kræver olieskift to gange om ugen. Under strejken må danskerne selv tømme opvaskemaskinen, hvilket eksperter kalder »en historisk nødsituation«.</p>
+  </article>
+
+  <article class="article vertical">
+    <h2>Aftensmaden er nu en pille</h2>
+  </article>
+
+  <article class="article">
+    <span class="kicker">Mad</span>
+    <h2>Smørrebrødspillen er udsolgt</h2>
+    <p>Danskerne spiste i gennemsnit tre piller til aftensmad i går. Pillen med rejer og æg er udsolgt landet over, og julefrokostpillen kommer først i butikkerne i oktober.</p>
+  </article>
+
+  <article class="article upside">
+    <div class="flip">
+      <small>Fra vores korrespondent i Australien</small>
+      <span class="kicker">Samfund</span>
+      <h2>Tredages arbejdsuge indført – danskerne keder sig</h2>
+      <p>Efter indførelsen af tredages-ugen bruger danskerne nu de fire fridage på at fortælle hinanden, hvor travlt de har.</p>
+    </div>
+  </article>
+
+  <article class="article weatherbox">
+    <span class="kicker">Vejret</span>
+    <div class="big" aria-hidden="true">☀️🌧️</div>
+    <h2>Regeringen styrer nu vejret</h2>
+    <p>Et flertal i Folketinget har besluttet, at det bliver solskin hver lørdag. I går regnede det alligevel. Ministeriet kalder regnen »en midlertidig misforståelse«.</p>
+    <p>Vil du vide, hvordan vejret var i går? <a href="igarvader.html">Se Igårväder – 147 % sikker!</a></p>
+  </article>
+
+  <article class="article mirror">
+    <span class="kicker">Sport</span>
+    <h2>Undervandsbyen i Øresund rykker op</h2>
+    <p>FC Atlantis vandt 3–2 over et hold fra overfladen. Dommeren måtte afbryde kampen to gange, fordi bolden svømmede væk.</p>
+  </article>
+
+  <article class="article">
+    <span class="kicker">Mode</span>
+    <h2>Alle bærer nu sølvdragt</h2>
+    <p>Mode er officielt afskaffet, efter at alle danskere er skiftet til den samme skinnende sølvdragt. Det eneste valg, der er tilbage, er om man vil have antenne på hjelmen.</p>
+  </article>
+
+  <article class="article">
+    <span class="kicker">Kontor</span>
+    <h2>Det papirløse kontor er en realitet</h2>
+    <p>Landets sidste printer blev i går sendt på museum. Den nægtede at tage af sted, fordi der var papirstop.</p>
+  </article>
+
+  <article class="article shout">
+    <span class="kicker">Transport</span>
+    <h2>Teleportering Aarhus–Odense: 96 % ankommer i den rigtige rækkefølge</h2>
+    <p>»Langt de fleste passagerer ankommer hele,« siger Teleportselskabet, der nu også tilbyder en stillezone.</p>
+  </article>
+
+  <article class="article">
+    <span class="kicker">København</span>
+    <h2>Jetpack-forbud på Strøget</h2>
+    <p>Efter et sammenstød mellem en jetpack og en due indfører kommunen en fartgrænse på 40 km/t i lav højde. Duen har ikke ønsket at udtale sig.</p>
+  </article>
+
+  <article class="article tiny-print">
+    <span class="kicker">Rejser</span>
+    <h2>Ferie på Mars udsolgt hele sommeren</h2>
+    <p>Rejsebureauerne anbefaler i stedet Pluto, hvor der stadig er ledige pladser. Medbring trøje.</p>
+  </article>
+
+  <article class="article">
+    <span class="kicker">Forbrug</span>
+    <h2>Atomdrevne støvsugere – nu med 20.000 års garanti</h2>
+    <p>Støvsugeren kan køre i 500 år på én opladning. Ledningen er stadig for kort.</p>
+  </article>
+
+  <article class="article vertical">
+    <h2>Rullende fortove!</h2>
+  </article>
+
+  <article class="article">
+    <span class="kicker">Byliv</span>
+    <h2>Rullende fortove erstatter cykelstierne</h2>
+    <p>Københavnerne cykler på dem alligevel og kommer nu dobbelt så hurtigt for sent.</p>
+  </article>
+
+  <article class="article">
+    <span class="kicker blink">Fra arkivet</span>
+    <h2>Det skrev vi i 1976</h2>
+    <p>»I 2026 vil vi flyve til arbejde, spise piller og have robotter til opvasken.«</p>
+    <p><strong>Gårsdagens Avis har aldrig taget fejl.</strong></p>
+  </article>
+
+  <article class="article classifieds" data-span="5">
+    <span class="kicker">Rubrikannoncer</span>
+    <ul>
+      <li><b>Sælges:</b> Videobåndoptager. Fremtidens teknologi! Hele 3 timers optagetid.</li>
+      <li><b>Søges:</b> Ekstra hukommelse til hjernen, min. 64 KB.</li>
+      <li><b>Bortgives:</b> Hest. Bruges ikke længere efter de flyvende biler.</li>
+      <li><b>Køb:</b> <a href="igarvader.html">Igårväder Premium – nu med tankeproces!</a></li>
+    </ul>
+  </article>
+</main>
+
+<div class="ticker reverse" aria-hidden="true"><span>+++ RETTELSE: Der er ingen rettelser +++ Gårsdagens Avis tager aldrig fejl +++ Avisen layoutes om hvert 12. sekund for din skyld +++ Husk at læse i morgen, hvad der skete i går +++</span></div>
+
+<footer class="colophon">
+  Gårsdagens Avis · Grundlagt i morgen · Trykt i går · Oplag: alle sammen ·
+  <a href="igarvader.html">Tilbage til Igårväder</a>
+</footer>
+
+<!-- Vejret fra Igårväder: effekter og bivirkninger -->
+<div class="weather-fx fx-ui" id="weatherFx" aria-hidden="true"></div>
+<div class="whiteout fx-ui" id="whiteout" aria-hidden="true"></div>
+<div class="alarm fx-ui" id="alarm" aria-hidden="true"></div>
+<div class="weather-badge fx-ui" id="weatherBadge" role="status"></div>
+<div class="toast fx-ui" id="toast" role="status" aria-live="polite"></div>
+
+<div class="cookie fx-ui" id="cookie" role="dialog" aria-label="Cookies" hidden>
+  <p><b>🍪 Vi bruger småkager.</b> Og wienerbrød. Og lidt kanelsnegl. Ved at fortsætte med at trække vejret accepterer du dette.</p>
+  <div class="cookie-actions">
+    <button class="fx-btn primary" id="cookieYes" type="button">Accepter alle</button>
+    <button class="fx-btn" id="cookieYesAgain" type="button">Accepter alle igen</button>
+    <button class="cookie-no" id="cookieNo" type="button">afvis</button>
+  </div>
+</div>
+
+<div class="rate fx-ui" id="rate" role="dialog" aria-label="Bedøm Gårsdagens Avis" hidden>
+  <p id="rateQuestion">Kan du lide Gårsdagens Avis?</p>
+  <div class="rate-stars" id="rateStars">
+    <button type="button" data-stars="1" aria-label="1 stjerne">★</button><button type="button" data-stars="2" aria-label="2 stjerner">★</button><button type="button" data-stars="3" aria-label="3 stjerner">★</button><button type="button" data-stars="4" aria-label="4 stjerner">★</button><button type="button" data-stars="5" aria-label="5 stjerner">★</button>
+  </div>
+  <button class="cookie-no" id="rateLater" type="button">Ikke nu</button>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  const RESHUFFLE_MS = 12000;
+  const FLYER_INTERVAL_MS = 2600;
+  const WIDE_SPANS = [3, 4, 4, 5, 6, 7];
+  const FONTS = [
+    '"Times New Roman", serif', 'Impact, "Arial Black", sans-serif', '"Comic Sans MS", cursive',
+    '"Courier New", monospace', 'Papyrus, fantasy', 'Georgia, serif', '"Brush Script MT", cursive', 'Verdana, sans-serif'
+  ];
+  const BACKGROUNDS = ['#fff6d5', '#ffe3f6', '#e2ffe0', '#dff7ff', '#fffd8a', '#ffd6c2', '#e9dcff', '#ffffff', '#111111'];
+  const LETTER_COLORS = ['#111', '#e10600', '#0047ff', '#ff00c8', '#00a650', '#7a00ff'];
+  const BORDERS = ['2px solid #111', '4px dashed #e10600', '5px double #0047ff', '3px dotted #ff00c8', '6px ridge #fff200', '3px groove #111'];
+  const ALIGNS = ['left', 'center', 'right', 'justify'];
+  const FLYERS = ['🚗', '🚀', '🤖', '🛸', '💊', '🧑‍🚀', '🚁'];
+
+  const rand = (min, max) => Math.random() * (max - min) + min;
+  const randInt = (min, max) => Math.floor(rand(min, max + 1));
+  const pick = list => list[Math.floor(Math.random() * list.length)];
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  function setDateline() {
+    const now = new Date();
+    const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+    const text = yesterday.toLocaleDateString('da-DK', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    document.getElementById('dateline').textContent = `${text} · Udgave nr. 18.262 · Forudsagt i 1976`;
+  }
+
+  function scrambleMasthead() {
+    const title = document.getElementById('mastTitle');
+    const text = title.textContent;
+    title.setAttribute('aria-label', text);
+    title.replaceChildren(...Array.from(text, (char, i) => {
+      const span = document.createElement('span');
+      span.className = 'letter';
+      span.setAttribute('aria-hidden', 'true');
+      span.textContent = char === ' ' ? ' ' : char;
+      span.style.setProperty('--lr', `${randInt(-14, 14)}deg`);
+      span.style.color = pick(LETTER_COLORS);
+      span.style.fontFamily = pick(FONTS);
+      span.style.fontSize = `${rand(0.7, 1.3).toFixed(2)}em`;
+      span.style.animationDelay = `${(i * 0.09).toFixed(2)}s`;
+      return span;
+    }));
+  }
+
+  // Ingenting må hænge sammen: hver artikel får sin egen størrelse, vinkel, skrift og farve.
+  function scramblePaper() {
+    document.querySelectorAll('.article').forEach(article => {
+      const background = pick(BACKGROUNDS);
+      const s = article.style;
+      s.setProperty('--span', article.dataset.span || String(pick(WIDE_SPANS)));
+      s.setProperty('--r', `${rand(-7, 7).toFixed(1)}deg`);
+      s.setProperty('--r2', `${rand(-7, 7).toFixed(1)}deg`);
+      s.setProperty('--x', `${randInt(-18, 18)}px`);
+      s.setProperty('--y', `${randInt(-16, 16)}px`);
+      s.setProperty('--z', String(randInt(1, 12)));
+      s.setProperty('--dur', `${rand(3, 8).toFixed(1)}s`);
+      s.setProperty('--delay', `-${rand(0, 6).toFixed(1)}s`);
+      s.setProperty('--bg', background);
+      s.setProperty('--fg', background === '#111111' ? '#fff200' : '#111');
+      s.setProperty('--font', pick(FONTS));
+      s.setProperty('--align', pick(ALIGNS));
+      s.setProperty('--border', pick(BORDERS));
+      s.setProperty('--h', `${randInt(19, 34)}px`);
+      s.order = String(randInt(0, 20));
+    });
+  }
+
+  function launchFlyer() {
+    if (reducedMotion.matches || document.hidden) return;
+    const flyer = document.createElement('span');
+    flyer.className = Math.random() < 0.5 ? 'flyer' : 'flyer back';
+    flyer.setAttribute('aria-hidden', 'true');
+    flyer.textContent = pick(FLYERS);
+    flyer.style.top = `${randInt(4, 88)}vh`;
+    flyer.style.setProperty('--fly', `${rand(6, 12).toFixed(1)}s`);
+    flyer.addEventListener('animationend', () => flyer.remove());
+    document.body.appendChild(flyer);
+  }
+
+  setDateline();
+  scrambleMasthead();
+  scramblePaper();
+  setInterval(scramblePaper, RESHUFFLE_MS);
+  setInterval(launchFlyer, FLYER_INTERVAL_MS);
+})();
+</script>
+
+<script>
+// Vejret fra Igårväder. Vejrsiden sender sit aktive vejr med i linket (?vejr=rain,windy&vind=310),
+// og avisen kører de samme effekter og bivirkninger. Åbnes avisen direkte, lodder den selv vejret.
+(() => {
+  'use strict';
+
+  // ---------- Konstanter ----------
+  const ELEMENTS = ['clear', 'partly', 'cloudy', 'fog', 'rain', 'snow', 'storm', 'windy'];
+  const COMBO_CHANCE = 0.5;
+  const REDUNDANT_PAIRS = ['clear|partly', 'clear|cloudy', 'partly|cloudy', 'rain|storm'];
+  const MAX_ELEMENTS = 2;
+  const LABELS = {
+    clear: 'sol', partly: 'halvskyet', cloudy: 'overskyet', fog: 'tåge',
+    rain: 'regn', snow: 'sne', storm: 'torden', windy: 'blæst'
+  };
+  const ERODE_INTERVAL_MS = 220;
+  const BURST_LETTERS = 28;
+  const BURST_GAP_MS = 45;
+  const FIRST_BURST_MS = 3000;
+  const BURST_MIN_MS = 8000;
+  const BURST_MAX_MS = 14000;
+  const WHITEOUT_MS = 2000;
+  const BOLT_MS = 220;
+  const BOLT_STEPS = 11;
+  const BOLT_STAGGER_MS = 90;
+  const ALARM_MS = 2600;
+  const TOAST_MS = 3200;
+  const BLOW_CHANCE = 0.2;
+  const WIND_SPEED_MIN = 160;
+  const WIND_SPEED_MAX = 420;
+  const MAX_FX_LAYERS = 6;
+  const MAX_SCARS = 8;
+  const FX_FADE_MS = 800;
+  const TABOO_WORDS = ['lort', 'pis', 'prut', 'røv', 'tis', 'fis', 'fanden', 'satan', 'pokker', 'skid', 'snot'];
+  const TABOO_MAX_SPAN = 34;
+  const TABOO_MIN_TEXT = 10;
+  const TABOO_STAGGER_S = 0.07;
+  const TABOO_REVEAL_DELAY_S = 3.2;
+  const SCAN_INTERVAL_MS = 4000;
+  const FIRST_TABOO_MS = 7000;
+  const TABOO_MIN_MS = 10000;
+  const TABOO_MAX_MS = 18000;
+  const MAX_DODGES = 3;
+  const RATING_DELAY_MS = 25000;
+  const RATING_REPEAT_MS = 15000;
+  const MAX_RATING_ASKS = 2;
+  const HOVER_DROP_PX = 6;
+  const MAX_DROP_PX = 72;
+  const HOVER_TILT_DEG = 5;
+  const MAX_TILT_DEG = 35;
+  const TRAIL_INTERVAL_MS = 40;
+  const TRAIL_LIFETIME_MS = 800;
+  const DEMO_FACTOR = 10;            // demotilstand fra Igårväder: alt ti gange værre
+  const WHITEOUT_COOLDOWN_MS = 4000; // skærmen bliver aldrig hvid oftere end hvert fjerde sekund
+
+  const ERODE_EFFECTS = { clear: 'dry', partly: 'dry', rain: 'melt', snow: 'freeze', fog: 'fog', cloudy: 'cloud', storm: 'melt', windy: 'blow' };
+  const FX_LAYERS = { clear: 'sunshine', partly: 'sunshine', rain: 'downpour', snow: 'frost', fog: 'fogroll', cloudy: 'shadow', windy: 'gust', storm: 'thunder' };
+  const ALARM_TEXTS = { sunshine: 'SOLSTORM', downpour: 'SKYBRUD', frost: 'ISKULDE', fogroll: 'TÅGEMUR', shadow: 'SKYINVASION', gust: 'ORKAN' };
+  const SKIP_SELECTOR = 'a, button, script, style, svg, .fx-ui, .erode, .immune';
+
+  // ---------- Hjælpere ----------
+  const $ = id => document.getElementById(id);
+  const rand = (min, max) => Math.random() * (max - min) + min;
+  const randInt = (min, max) => Math.floor(rand(min, max + 1));
+  const pick = list => list[Math.floor(Math.random() * list.length)];
+  const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+  const mod = (value, size) => ((value % size) + size) % size;
+  const shuffled = list => [...list].sort(() => Math.random() - 0.5);
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const isOnScreen = el => {
+    const rect = el.getBoundingClientRect();
+    return rect.bottom > 0 && rect.top < window.innerHeight;
+  };
+  const isRedundant = (a, b) => REDUNDANT_PAIRS.includes(`${a}|${b}`) || REDUNDANT_PAIRS.includes(`${b}|${a}`);
+
+  const fx = { elements: ['clear'], factor: 1, alarmTimer: 0, toastTimer: 0, lastWhiteout: -Infinity };
+  const wind = { x: 0, velocity: 0, last: 0, frame: 0 };
+  let tabooGroups = [];
+
+  // ---------- Vejret ----------
+  function randomElements() {
+    const primary = pick(ELEMENTS);
+    if (Math.random() >= COMBO_CHANCE) return [primary];
+    return [primary, pick(ELEMENTS.filter(id => id !== primary && !isRedundant(primary, id)))];
+  }
+
+  // Læser vejret fra linket. Ukendte værdier ignoreres; mangler vejret, lodder avisen selv.
+  function readWeather() {
+    const params = new URLSearchParams(window.location.search);
+    const demo = params.get('demo') === '1';
+    const factor = demo ? DEMO_FACTOR : 1;
+    const requested = [...new Set((params.get('vejr') || '').split(','))].filter(id => ELEMENTS.includes(id)).slice(0, MAX_ELEMENTS);
+    const speed = Number(params.get('vind'));
+    const validSpeed = Number.isFinite(speed) && Math.abs(speed) >= WIND_SPEED_MIN * factor && Math.abs(speed) <= WIND_SPEED_MAX * factor;
+    return {
+      demo,
+      factor,
+      fromWeatherPage: demo || requested.length > 0,
+      elements: demo ? ELEMENTS : (requested.length > 0 ? requested : randomElements()),
+      velocity: validSpeed ? speed : pick([-1, 1]) * rand(WIND_SPEED_MIN, WIND_SPEED_MAX) * factor
+    };
+  }
+
+  // ---------- Toast, alarm, jordskælv ----------
+  function toast(message) {
+    const el = $('toast');
+    el.textContent = message;
+    el.classList.add('show');
+    clearTimeout(fx.toastTimer);
+    fx.toastTimer = setTimeout(() => el.classList.remove('show'), TOAST_MS);
+  }
+
+  function showAlarm(text) {
+    const alarm = $('alarm');
+    alarm.textContent = `⚠ VEJRALARM: ${text} ⚠`;
+    alarm.classList.remove('on');
+    void alarm.offsetWidth; // genstarter animationen
+    alarm.classList.add('on');
+    clearTimeout(fx.alarmTimer);
+    fx.alarmTimer = setTimeout(() => alarm.classList.remove('on'), ALARM_MS);
+  }
+
+  function quake() {
+    document.querySelectorAll('.masthead, .paper').forEach(el => {
+      el.classList.remove('quake');
+      void el.offsetWidth;
+      el.classList.add('quake');
+    });
+  }
+
+  // ---------- Vejrlag der bliver liggende og stables ----------
+  function removeFx(el) {
+    el.classList.add('leaving');
+    setTimeout(() => el.remove(), FX_FADE_MS);
+  }
+
+  function addFxLayer(className) {
+    const container = $('weatherFx');
+    const active = container.querySelectorAll('.fx-layer:not(.leaving)');
+    if (active.length >= MAX_FX_LAYERS * fx.factor) removeFx(active[0]);
+    const layer = document.createElement('div');
+    layer.className = `fx-layer ${className}`;
+    const s = layer.style;
+    s.setProperty('--o', rand(0.55, 0.9).toFixed(2));
+    s.setProperty('--cx', `${randInt(42, 58)}%`);
+    s.setProperty('--cy', `${randInt(42, 58)}%`);
+    s.setProperty('--speed', `${rand(0.4, 0.9).toFixed(2)}s`);
+    s.setProperty('--drift', `${rand(6, 12).toFixed(1)}s`);
+    s.setProperty('--spin', `${randInt(14, 30)}s`);
+    s.setProperty('--clear', `${randInt(25, 45)}%`);
+    if (className === 'gust') layer.classList.toggle('to-left', wind.velocity < 0);
+    container.appendChild(layer);
+  }
+
+  // ---------- Blæst: konstant fart i én retning, rundt om skærmen ----------
+  function windFrame(now) {
+    const dt = Math.min(0.05, (now - wind.last) / 1000);
+    wind.last = now;
+    wind.x += wind.velocity * dt;
+    const width = window.innerWidth;
+    document.body.style.setProperty('--wind-x', `${(mod(wind.x + width, 2 * width) - width).toFixed(1)}px`);
+    wind.frame = requestAnimationFrame(windFrame);
+  }
+
+  function startWind(velocity) {
+    if (reducedMotion.matches) return;
+    wind.velocity = velocity;
+    wind.last = performance.now();
+    document.body.classList.add('windy');
+    wind.frame = requestAnimationFrame(windFrame);
+  }
+
+  // ---------- Bogstaver der forsvinder ----------
+  function erodableTextNodes() {
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
+      acceptNode: node => {
+        const parent = node.parentElement;
+        if (!parent || !/\S/.test(node.nodeValue) || parent.closest(SKIP_SELECTOR) || parent.offsetParent === null) {
+          return NodeFilter.FILTER_REJECT;
+        }
+        return isOnScreen(parent) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+      }
+    });
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    return nodes;
+  }
+
+  function randomRange(nodes, unit) {
+    if (nodes.length === 0) return null;
+    const node = pick(nodes);
+    const matches = [...node.nodeValue.matchAll(unit === 'word' ? /\S+/g : /\S/g)];
+    if (matches.length === 0) return null;
+    const match = pick(matches);
+    return { node, start: match.index, length: match[0].length };
+  }
+
+  function wrapRange({ node, start, length }, effect) {
+    const target = start > 0 ? node.splitText(start) : node;
+    if (target.length > length) target.splitText(length);
+    const span = document.createElement('span');
+    span.className = effect ? `erode erode-${effect}` : 'erode';
+    target.replaceWith(span);
+    span.appendChild(target);
+    return span;
+  }
+
+  function letterEffect() {
+    const effect = ERODE_EFFECTS[pick(fx.elements)] || 'fog';
+    if (effect === 'blow' && Math.random() >= BLOW_CHANCE) return null;
+    return effect;
+  }
+
+  // Spiser flere bogstaver med én gennemsøgning af siden (demotilstanden tager ti ad gangen).
+  function erodeLetters(count) {
+    const nodes = erodableTextNodes();
+    for (let i = 0; i < count; i++) {
+      const effect = letterEffect();
+      if (!effect) continue;
+      const usable = nodes.filter(node => node.isConnected && !node.parentElement.closest(SKIP_SELECTOR));
+      const range = randomRange(usable, 'letter');
+      if (range) wrapRange(range, effect);
+    }
+  }
+
+  function erodeLoop() {
+    if (!document.hidden) erodeLetters(fx.factor);
+    setTimeout(erodeLoop, ERODE_INTERVAL_MS);
+  }
+
+  function letterSpan(char, className, delaySeconds) {
+    const span = document.createElement('span');
+    span.className = className;
+    span.textContent = char;
+    span.style.animationDelay = `${delaySeconds.toFixed(2)}s`;
+    return span;
+  }
+
+  // ---------- Skjulte bandeord: immune over for alt vejr ----------
+  function findTabooMatch(text) {
+    const lower = text.toLowerCase();
+    for (const word of shuffled(TABOO_WORDS)) {
+      let best = null;
+      for (let start = lower.indexOf(word[0]); start !== -1; start = lower.indexOf(word[0], start + 1)) {
+        const indexes = [start];
+        for (const letter of word.slice(1)) {
+          const next = lower.indexOf(letter, indexes[indexes.length - 1] + 1);
+          if (next === -1 || next - start > TABOO_MAX_SPAN) break;
+          indexes.push(next);
+        }
+        const span = indexes[indexes.length - 1] - start;
+        if (indexes.length === word.length && (!best || span < best.span)) best = { word, indexes, span };
+      }
+      if (best) return best;
+    }
+    return null;
+  }
+
+  function markImmune(node, { word, indexes }) {
+    const text = node.nodeValue;
+    const fragment = document.createDocumentFragment();
+    const spans = [];
+    let cursor = 0;
+    for (const i of indexes) {
+      if (i > cursor) fragment.append(text.slice(cursor, i));
+      const span = document.createElement('span');
+      span.className = 'immune';
+      span.textContent = text[i];
+      spans.push(span);
+      fragment.append(span);
+      cursor = i + 1;
+    }
+    if (cursor < text.length) fragment.append(text.slice(cursor));
+    node.replaceWith(fragment);
+    return { word, spans, revealed: false };
+  }
+
+  function scanForProfanity() {
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
+      acceptNode: node => {
+        const parent = node.parentElement;
+        const eligible = parent && node.nodeValue.trim().length >= TABOO_MIN_TEXT &&
+          !parent.closest(SKIP_SELECTOR) && !parent.querySelector(':scope > .immune');
+        return eligible ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+      }
+    });
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    const found = [];
+    nodes.forEach(node => {
+      if (node.parentElement.querySelector(':scope > .immune')) return;
+      const match = findTabooMatch(node.nodeValue);
+      if (match) found.push(markImmune(node, match));
+    });
+    tabooGroups = [...tabooGroups.filter(g => g.spans[0].isConnected), ...found];
+  }
+
+  function eatText(node, effect, order) {
+    const fragment = document.createDocumentFragment();
+    let next = order;
+    for (const char of node.nodeValue) {
+      if (/\s/.test(char)) fragment.append(char);
+      else fragment.append(letterSpan(char, `erode erode-${effect}`, next++ * TABOO_STAGGER_S));
+    }
+    node.replaceWith(fragment);
+    return next;
+  }
+
+  async function revealTaboo() {
+    const group = shuffled(tabooGroups.filter(g => !g.revealed && g.spans.every(s => s.isConnected) && isOnScreen(g.spans[0])))[0];
+    if (!group) return;
+    group.revealed = true;
+    const effect = ERODE_EFFECTS[pick(fx.elements)] || 'fog';
+    const first = group.spans[0];
+    const last = group.spans[group.spans.length - 1];
+    let order = 0;
+    for (let node = first.nextSibling; node && node !== last;) {
+      const following = node.nextSibling;
+      if (node.nodeType === Node.TEXT_NODE && /\S/.test(node.nodeValue)) order = eatText(node, effect, order);
+      node = following;
+    }
+    await sleep((order * TABOO_STAGGER_S + TABOO_REVEAL_DELAY_S) * 1000);
+    if (!first.isConnected) return;
+    group.spans.forEach(span => span.classList.add('revealed'));
+    showAlarm('MØNSTER FUNDET');
+    quake();
+    toast(`ORAKEL-9000 fandt et skjult mønster i teksten: »${group.word.toUpperCase()}«. Det er en del af nyhederne.`);
+  }
+
+  function scheduleTaboo(delay) {
+    setTimeout(async () => {
+      if (!document.hidden) await revealTaboo();
+      scheduleTaboo(rand(TABOO_MIN_MS, TABOO_MAX_MS) / fx.factor);
+    }, delay);
+  }
+
+  // ---------- Lyn ----------
+  function boltPoints(fromX, fromY, toX, toY, steps, wobble) {
+    return Array.from({ length: steps + 1 }, (_, i) => {
+      const t = i / steps;
+      const jitter = i === 0 || i === steps ? 0 : rand(-wobble, wobble);
+      return `${(fromX + (toX - fromX) * t + jitter).toFixed(0)},${(fromY + (toY - fromY) * t).toFixed(0)}`;
+    });
+  }
+
+  function drawBolt(x, y) {
+    const svgNS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(svgNS, 'svg');
+    svg.setAttribute('class', 'bolt');
+    svg.setAttribute('aria-hidden', 'true');
+    const main = boltPoints(x + rand(-160, 160), 0, x, y, BOLT_STEPS, 35);
+    const fork = main[Math.floor(BOLT_STEPS / 2)].split(',').map(Number);
+    const branch = boltPoints(fork[0], fork[1], fork[0] + rand(-220, 220), fork[1] + rand(80, 200), 5, 25);
+    [main, branch].forEach((points, i) => {
+      const line = document.createElementNS(svgNS, 'polyline');
+      line.setAttribute('points', points.join(' '));
+      if (i === 1) line.setAttribute('class', 'branch');
+      svg.appendChild(line);
+    });
+    document.body.appendChild(svg);
+    setTimeout(() => {
+      const container = $('weatherFx');
+      const scars = container.querySelectorAll('.bolt.scar:not(.leaving)');
+      if (scars.length >= MAX_SCARS * fx.factor) removeFx(scars[0]);
+      svg.classList.add('scar');
+      container.appendChild(svg);
+    }, BOLT_MS);
+  }
+
+  async function strikeLightning() {
+    const words = [];
+    for (let i = randInt(2, 5) * fx.factor; i > 0; i--) {
+      const range = randomRange(erodableTextNodes(), 'word');
+      if (range) words.push(wrapRange(range, null));
+    }
+    if (words.length === 0) return;
+    showAlarm('LYNNEDSLAG');
+    for (const word of words) {
+      const rect = word.getBoundingClientRect();
+      drawBolt(rect.left + rect.width / 2, rect.top + rect.height / 2);
+      await sleep(BOLT_STAGGER_MS / fx.factor);
+    }
+    quake();
+    const now = performance.now();
+    if (now - fx.lastWhiteout >= WHITEOUT_COOLDOWN_MS) {
+      fx.lastWhiteout = now;
+      $('whiteout').classList.add('on');
+      await sleep(WHITEOUT_MS);
+      $('whiteout').classList.remove('on');
+    }
+    words.forEach(word => word.classList.add('erode-zap'));
+  }
+
+  // ---------- Vejrudbrud: hvert udbrud lægger et lag mere oven på de andre ----------
+  async function weatherBurst() {
+    const element = pick(fx.elements);
+    const layerClass = FX_LAYERS[element] || 'shadow';
+    if (element === 'storm') {
+      await strikeLightning();
+      addFxLayer(layerClass);
+      return;
+    }
+    showAlarm(ALARM_TEXTS[layerClass]);
+    quake();
+    addFxLayer(layerClass);
+    if (element === 'windy') return;
+    for (let i = 0; i < BURST_LETTERS; i++) setTimeout(() => erodeLetters(fx.factor), 600 + i * BURST_GAP_MS);
+  }
+
+  function scheduleBurst(delay) {
+    setTimeout(async () => {
+      if (!reducedMotion.matches && !document.hidden) await weatherBurst();
+      scheduleBurst(rand(BURST_MIN_MS, BURST_MAX_MS) / fx.factor);
+    }, delay);
+  }
+
+  // ---------- Bivirkninger: cookies, bedømmelse, stjernehale, væltende links ----------
+  let cookieDodges = 0;
+  function dodgeCookieNo() {
+    if (cookieDodges >= MAX_DODGES) return;
+    cookieDodges += 1;
+    $('cookieNo').style.transform = `translate(${randInt(-140, 140)}px, ${randInt(-24, 8)}px)`;
+  }
+
+  function closeCookie(message) {
+    $('cookie').hidden = true;
+    toast(message);
+  }
+
+  let ratingAsks = 0;
+  function showRating() {
+    ratingAsks += 1;
+    $('rateQuestion').textContent = ratingAsks === 1 ? 'Kan du lide Gårsdagens Avis?' : 'Kan du lide den nu, da?';
+    $('rate').hidden = false;
+  }
+
+  function onRateStar(event) {
+    const star = event.target.closest('button[data-stars]');
+    if (!star) return;
+    $('rate').hidden = true;
+    const given = Number(star.dataset.stars);
+    toast(given === 5 ? 'Tak for dine 5 stjerner!' : `Tak for dine 5 stjerner! (Du klikkede på ${given}, vi rundede op.)`);
+  }
+
+  function onRateLater() {
+    $('rate').hidden = true;
+    if (ratingAsks < MAX_RATING_ASKS) {
+      toast('Intet problem. Vi spørger igen om lidt.');
+      setTimeout(showRating, RATING_REPEAT_MS);
+    } else {
+      toast('Vi tolker det som 5 stjerner.');
+    }
+  }
+
+  // Hver gang musen rammer et link, falder det lidt ned og vælter lidt mere.
+  function tumbleLink(event) {
+    if (event.pointerType === 'touch') return;
+    const link = event.currentTarget;
+    if (!link.dataset.tiltDir) link.dataset.tiltDir = String(pick([-1, 1]));
+    const maxTilt = MAX_TILT_DEG * fx.factor;
+    const drop = Math.min(MAX_DROP_PX * fx.factor, Number(link.dataset.drop || 0) + HOVER_DROP_PX * fx.factor);
+    const tilt = Math.max(-maxTilt, Math.min(maxTilt,
+      Number(link.dataset.tilt || 0) + Number(link.dataset.tiltDir) * rand(HOVER_TILT_DEG / 2, HOVER_TILT_DEG) * fx.factor));
+    link.dataset.drop = String(drop);
+    link.dataset.tilt = tilt.toFixed(1);
+    link.classList.add('tumbling');
+    link.style.setProperty('--drop', `${drop}px`);
+    link.style.setProperty('--tilt', `${tilt.toFixed(1)}deg`);
+  }
+
+  let lastTrailAt = 0;
+  function sparkle(event) {
+    const now = performance.now();
+    if (reducedMotion.matches || now - lastTrailAt < TRAIL_INTERVAL_MS / fx.factor) return;
+    lastTrailAt = now;
+    const star = document.createElement('span');
+    star.className = 'trail fx-ui';
+    star.style.fontSize = `${16 * Math.sqrt(fx.factor)}px`;
+    star.textContent = pick(['✦', '★', '✧', '☆']);
+    star.style.left = `${event.clientX}px`;
+    star.style.top = `${event.clientY}px`;
+    star.style.color = pick(['#fff200', '#ff00c8', '#39ff14', '#00e5ff']);
+    document.body.appendChild(star);
+    setTimeout(() => star.remove(), TRAIL_LIFETIME_MS);
+  }
+
+  function bindSideEffects() {
+    $('cookieYes').addEventListener('click', () => closeCookie('Tak! Småkagerne er på vej.'));
+    $('cookieYesAgain').addEventListener('click', () => closeCookie('Tak! Dobbelt så mange småkager er på vej.'));
+    $('cookieNo').addEventListener('pointerenter', dodgeCookieNo);
+    $('cookieNo').addEventListener('click', () => closeCookie('Dit nej er registreret som et ja. Tak!'));
+    $('rateStars').addEventListener('click', onRateStar);
+    $('rateLater').addEventListener('click', onRateLater);
+    document.querySelectorAll('a').forEach(link => link.addEventListener('pointerenter', tumbleLink));
+    document.addEventListener('pointermove', sparkle);
+  }
+
+  // ---------- Start ----------
+  function start() {
+    const weather = readWeather();
+    fx.elements = weather.elements;
+    fx.factor = weather.factor;
+    document.body.classList.toggle('demo', weather.demo);
+    const labels = weather.elements.map(id => LABELS[id]).join(' og ');
+    $('weatherBadge').textContent = weather.demo
+      ? `DEMO ×${DEMO_FACTOR} fra Igårväder: alt vejr på én gang`
+      : weather.fromWeatherPage
+        ? `Vejret fra Igårväder: ${labels}`
+        : `Dagens vejr (bestemt af avisen): ${labels}`;
+    weather.elements.forEach(id => addFxLayer(FX_LAYERS[id]));
+    if (weather.elements.includes('windy')) startWind(weather.velocity);
+    bindSideEffects();
+    $('cookie').hidden = false;
+    setTimeout(showRating, RATING_DELAY_MS / fx.factor);
+    scanForProfanity();
+    setInterval(scanForProfanity, SCAN_INTERVAL_MS);
+    erodeLoop();
+    scheduleBurst(FIRST_BURST_MS / fx.factor);
+    scheduleTaboo(FIRST_TABOO_MS / fx.factor);
+  }
+
+  start();
+})();
+</script>
+</body>
+</html>

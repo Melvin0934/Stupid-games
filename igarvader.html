@@ -1,0 +1,2220 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Igårväder – Prognos för idag</title>
+<style>
+  :root {
+    --g1: #1e6fd9; --g2: #4fa3f7; --g3: #ffd27a;
+    --glass: rgba(255, 255, 255, 0.13);
+    --glass-strong: rgba(255, 255, 255, 0.2);
+    --border: rgba(255, 255, 255, 0.24);
+    --text-soft: rgba(255, 255, 255, 0.72);
+    --radius: 24px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+    color: #fff;
+    background: linear-gradient(165deg, var(--g1) 0%, var(--g2) 55%, var(--g3) 100%) fixed;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+  body.wx-clear  { --g1: #1764d1; --g2: #4aa0f5; --g3: #ffcf7a; }
+  body.wx-partly { --g1: #2b5ca6; --g2: #6a9cd6; --g3: #bccde3; }
+  body.wx-cloudy { --g1: #444f60; --g2: #6c7a90; --g3: #9aa6b8; }
+  body.wx-fog    { --g1: #5d6873; --g2: #8a949e; --g3: #b3bac1; }
+  body.wx-rain   { --g1: #16233b; --g2: #2f4a69; --g3: #577596; }
+  body.wx-snow   { --g1: #35527c; --g2: #6787b3; --g3: #9fb6d6; }
+  body.wx-storm  { --g1: #110f1c; --g2: #2a2645; --g3: #4b4469; }
+
+  /* ---------- Himlen (bakgrundsanimationer) ---------- */
+  #sky { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }
+  .bg-sun {
+    position: absolute; right: 10vw; top: 0; width: 210px; height: 210px; border-radius: 50%;
+    background: radial-gradient(circle, #fff9dc 0%, #ffd45e 42%, rgba(255, 190, 80, 0) 70%);
+    box-shadow: 0 0 140px 50px rgba(255, 200, 90, 0.3);
+    animation: sun-reverse 48s ease-in-out infinite;
+  }
+  /* Solen går ner – baklänges. */
+  @keyframes sun-reverse {
+    0%   { transform: translateY(105vh); filter: hue-rotate(-28deg) saturate(1.7); opacity: 0; }
+    6%   { opacity: 1; }
+    85%  { transform: translateY(6vh); filter: none; opacity: 1; }
+    100% { transform: translateY(6vh); opacity: 0; }
+  }
+  .bg-cloud {
+    position: absolute; left: 0; border-radius: 50%;
+    background: rgba(255, 255, 255, 0.17); filter: blur(22px);
+    animation: drift linear infinite;
+  }
+  @keyframes drift { from { transform: translateX(110vw); } to { transform: translateX(-130%); } }
+  .bg-drop {
+    position: absolute; bottom: -30px; width: 2px; border-radius: 2px;
+    background: linear-gradient(to top, rgba(255, 255, 255, 0), rgba(220, 235, 255, 0.75));
+    animation: rise linear infinite;
+  }
+  /* Regndroppar som faller uppåt. */
+  @keyframes rise { from { transform: translateY(0); } to { transform: translateY(-118vh); } }
+  .bg-flake {
+    position: absolute; bottom: -20px; border-radius: 50%; background: rgba(255, 255, 255, 0.85);
+    animation: rise-sway linear infinite;
+  }
+  @keyframes rise-sway {
+    0%   { transform: translate(0, 0); }
+    50%  { transform: translate(24px, -60vh); }
+    100% { transform: translate(-12px, -120vh); }
+  }
+  .bg-fog {
+    position: absolute; left: -20%; width: 140%; height: 90px;
+    background: rgba(255, 255, 255, 0.16); filter: blur(30px);
+    animation: fog-slide 30s ease-in-out infinite alternate;
+  }
+  @keyframes fog-slide { from { transform: translateX(-6%); } to { transform: translateX(6%); } }
+  .bg-flash { position: absolute; inset: 0; background: #fff; opacity: 0; animation: flash 9s infinite; }
+  @keyframes flash {
+    0%, 91%, 94%, 100% { opacity: 0; } 92% { opacity: 0.35; } 93% { opacity: 0.05; } 93.5% { opacity: 0.25; }
+  }
+
+  /* ---------- Layout ---------- */
+  .app { position: relative; z-index: 1; max-width: 1040px; margin: 0 auto; padding: 28px 20px 60px; }
+  header.top { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 24px; }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand-mark {
+    width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center;
+    background: var(--glass-strong); border: 1px solid var(--border); backdrop-filter: blur(12px);
+    font-weight: 800; font-size: 20px;
+  }
+  .brand h2 { margin: 0; font-size: 22px; letter-spacing: -0.02em; }
+  .brand p { margin: 2px 0 0; font-size: 12.5px; color: var(--text-soft); }
+  .pill {
+    display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px;
+    background: var(--glass); border: 1px solid var(--border); backdrop-filter: blur(12px);
+    font-size: 13px;
+  }
+  .pill small { color: var(--text-soft); }
+
+  .grid { display: grid; grid-template-columns: 1.45fr 1fr; gap: 20px; }
+  .span-2 { grid-column: 1 / -1; }
+  @media (max-width: 780px) { .grid { grid-template-columns: 1fr; } }
+
+  .card {
+    background: var(--glass); border: 1px solid var(--border); border-radius: var(--radius);
+    backdrop-filter: blur(20px) saturate(140%); -webkit-backdrop-filter: blur(20px) saturate(140%);
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+    padding: 24px;
+  }
+  .card h3 { margin: 0 0 4px; font-size: 15px; font-weight: 650; letter-spacing: 0.01em; }
+  .card .sub { margin: 0 0 16px; font-size: 12.5px; color: var(--text-soft); }
+
+  /* ---------- Huvudvy ---------- */
+  .hero-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+  .hero h1 { margin: 0; font-size: clamp(30px, 5vw, 44px); letter-spacing: -0.03em; line-height: 1.05; }
+  .tiny { margin: 3px 0 0; font-size: 7.5px; opacity: 0.3; letter-spacing: 0.04em; }
+  .live {
+    display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; letter-spacing: 0.12em;
+    padding: 5px 10px; border-radius: 999px; background: rgba(255, 70, 90, 0.25); border: 1px solid rgba(255, 120, 130, 0.5);
+  }
+  .live::before {
+    content: ""; width: 7px; height: 7px; border-radius: 50%; background: #ff5a6e;
+    animation: pulse 1.6s ease-in-out infinite;
+  }
+  @keyframes pulse { 50% { opacity: 0.25; transform: scale(0.7); } }
+  .hero-body { display: flex; align-items: center; gap: 18px; margin: 18px 0 20px; flex-wrap: wrap; }
+  .hero-icon svg { width: 170px; height: 170px; filter: drop-shadow(0 10px 24px rgba(0, 0, 0, 0.22)); }
+  .temp { font-size: clamp(64px, 11vw, 96px); font-weight: 200; letter-spacing: -0.05em; line-height: 1; }
+  .desc { font-size: 20px; font-weight: 550; margin-top: 4px; }
+  .range { font-size: 14px; color: var(--text-soft); margin-top: 6px; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .stat { background: rgba(255, 255, 255, 0.09); border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 16px; padding: 12px 14px; }
+  .stat-label { display: block; font-size: 11.5px; color: var(--text-soft); text-transform: uppercase; letter-spacing: 0.08em; }
+  .stat-value { display: block; font-size: 19px; font-weight: 600; margin-top: 4px; }
+  .updated { margin: 14px 0 0; font-size: 12px; color: var(--text-soft); }
+
+  /* Ikonanimationer */
+  .i-sun { transform-origin: center; transform-box: fill-box; animation: spin 40s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .i-cloud { animation: float 6s ease-in-out infinite; }
+  @keyframes float { 50% { transform: translateY(-3px); } }
+  .i-drop { animation: drop-up 1.2s linear infinite; }
+  @keyframes drop-up { 0% { transform: translateY(8px); opacity: 0; } 30% { opacity: 1; } 100% { transform: translateY(-14px); opacity: 0; } }
+  .i-flake { animation: drop-up 2.4s linear infinite; }
+  .i-bolt { animation: bolt 3s infinite; }
+  @keyframes bolt { 0%, 80%, 100% { opacity: 1; } 85% { opacity: 0.2; } 90% { opacity: 1; } 93% { opacity: 0.3; } }
+
+  /* ---------- Säkerhetsmätare ---------- */
+  .conf-value { font-size: 58px; font-weight: 250; letter-spacing: -0.04em; line-height: 1; margin: 6px 0 2px; }
+  .conf-value span { font-size: 28px; opacity: 0.7; }
+  .conf-comment { font-size: 15px; font-weight: 550; min-height: 22px; margin: 6px 0 18px; }
+  .meter { position: relative; height: 14px; margin: 0 0 8px; }
+  .meter-track {
+    position: absolute; left: 0; top: 0; bottom: 0; width: calc(100% * 100 / 147);
+    border-radius: 7px; background: rgba(255, 255, 255, 0.16);
+  }
+  .meter-fill {
+    position: absolute; inset: 0; border-radius: 7px;
+    background: linear-gradient(90deg, #ff6b6b 0%, #ffd166 25%, #06d6a0 50%, #4cc9f0 68%, #c77dff 85%, #ff4fd8 100%);
+    clip-path: inset(0 100% 0 0 round 7px);
+    transition: clip-path 0.9s cubic-bezier(0.2, 0.9, 0.2, 1);
+  }
+  .meter.overflow .meter-fill { box-shadow: 0 0 22px rgba(199, 125, 255, 0.7); }
+  .meter-tick { position: absolute; top: -5px; bottom: -5px; left: calc(100% * 100 / 147); width: 2px; background: rgba(255, 255, 255, 0.7); border-radius: 1px; }
+  .meter-labels { position: relative; height: 16px; font-size: 11px; color: var(--text-soft); }
+  .meter-labels span { position: absolute; top: 0; }
+  .meter-labels .l100 { left: calc(100% * 100 / 147); transform: translateX(-50%); }
+  .meter-labels .l147 { right: 0; }
+  .conf-note { margin: 12px 0 0; font-size: 12px; color: var(--text-soft); }
+
+  /* ---------- Knappar ---------- */
+  .actions { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  @media (max-width: 780px) { .actions { grid-template-columns: repeat(2, 1fr); } }
+  .btn {
+    appearance: none; border: 1px solid var(--border); background: var(--glass-strong); color: #fff;
+    font: inherit; font-size: 14.5px; font-weight: 600; padding: 14px 16px; border-radius: 16px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    backdrop-filter: blur(14px); transition: transform 0.15s ease, background 0.2s ease, box-shadow 0.2s ease;
+  }
+  .btn:hover { background: rgba(255, 255, 255, 0.3); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15); }
+  .btn:active { transform: scale(0.97); }
+  .btn:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+  .btn.primary { background: linear-gradient(135deg, rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0.18)); }
+  .btn .ico { display: inline-block; font-size: 16px; }
+  .btn.spinning .ico { animation: spin 0.7s linear; }
+
+  /* ---------- Timprognos ---------- */
+  .hours { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 8px; scroll-snap-type: x proximity; }
+  .hours::-webkit-scrollbar { height: 6px; }
+  .hours::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.3); border-radius: 3px; }
+  .hour {
+    flex: 0 0 82px; scroll-snap-align: start; text-align: center; padding: 12px 6px; border-radius: 18px;
+    background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.12);
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+  }
+  .hour.now { background: rgba(255, 255, 255, 0.24); border-color: rgba(255, 255, 255, 0.4); }
+  .h-tag { font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.1em; color: #b8ffdf; font-weight: 700; }
+  .h-time { font-size: 13px; color: var(--text-soft); }
+  .hour svg { width: 40px; height: 40px; }
+  .h-temp { font-size: 17px; font-weight: 600; }
+  .h-precip { font-size: 11px; color: var(--text-soft); }
+
+  /* ---------- AI-meteorolog ---------- */
+  .oracle { display: flex; gap: 14px; align-items: flex-start; }
+  .avatar {
+    flex: 0 0 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; font-size: 26px;
+    background: radial-gradient(circle at 30% 30%, #c9a7ff, #5b3cc4); box-shadow: 0 0 24px rgba(160, 120, 255, 0.55);
+  }
+  .oracle-text { min-height: 96px; font-size: 15px; line-height: 1.55; font-style: italic; margin: 0 0 14px; }
+  .oracle-text .cursor { display: inline-block; width: 8px; animation: pulse 1s infinite; }
+
+  /* ---------- Långtidsprognos ---------- */
+  .archive { display: flex; flex-direction: column; gap: 4px; }
+  .row {
+    display: grid; grid-template-columns: 1.3fr 44px 1fr 0.8fr 0.8fr; align-items: center; gap: 10px;
+    padding: 10px 6px; border-bottom: 1px solid rgba(255, 255, 255, 0.1); font-size: 14px;
+  }
+  .row:last-child { border-bottom: 0; }
+  .row svg { width: 36px; height: 36px; }
+  .row .day { font-weight: 600; text-transform: capitalize; }
+  .row .day small { display: block; font-size: 7.5px; opacity: 0.3; font-weight: 400; text-transform: none; }
+  .row .muted { color: var(--text-soft); }
+  .row .sure { font-weight: 650; color: #b8ffdf; text-align: right; }
+
+  /* ---------- Sidfot ---------- */
+  footer.rating { text-align: center; padding: 28px 24px; }
+  .stars { font-size: 22px; letter-spacing: 4px; color: #ffd166; }
+  .rating-big { font-size: clamp(18px, 3vw, 24px); font-weight: 650; margin: 8px 0 4px; }
+  .rating small { color: var(--text-soft); font-size: 12px; display: block; margin-top: 6px; }
+
+  /* ---------- Toast och pushnotis ---------- */
+  .toast {
+    position: fixed; left: 50%; bottom: 28px; transform: translate(-50%, 140%); z-index: 20;
+    padding: 14px 22px; border-radius: 999px; font-weight: 600; font-size: 15px;
+    background: rgba(20, 30, 50, 0.6); border: 1px solid var(--border); backdrop-filter: blur(18px);
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.3); transition: transform 0.45s cubic-bezier(0.2, 0.9, 0.2, 1.2);
+  }
+  .toast.show { transform: translate(-50%, 0); }
+  .push {
+    position: fixed; top: 16px; left: 50%; width: min(380px, calc(100% - 24px)); z-index: 30;
+    transform: translate(-50%, -160%); transition: transform 0.5s cubic-bezier(0.2, 0.9, 0.2, 1.15);
+    display: flex; gap: 12px; padding: 14px 16px; border-radius: 20px;
+    background: rgba(245, 247, 252, 0.82); color: #111; backdrop-filter: blur(24px);
+    box-shadow: 0 16px 50px rgba(0, 0, 0, 0.3);
+  }
+  .push.show { transform: translate(-50%, 0); }
+  .push-icon { flex: 0 0 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; color: #fff; font-weight: 800; background: linear-gradient(135deg, #1764d1, #4aa0f5); }
+  .push-meta { font-size: 11.5px; color: #666; display: flex; justify-content: space-between; }
+  .push-body { font-size: 14px; font-weight: 600; margin-top: 2px; }
+
+  /* ---------- Delningskort ---------- */
+  dialog {
+    border: 0; padding: 0; background: transparent; color: #fff; max-width: min(440px, calc(100% - 24px));
+  }
+  dialog::backdrop { background: rgba(5, 10, 25, 0.55); backdrop-filter: blur(6px); }
+  .share-card {
+    border-radius: 28px; padding: 28px; text-align: center;
+    background: linear-gradient(150deg, var(--g1), var(--g2) 60%, var(--g3));
+    border: 1px solid var(--border); box-shadow: 0 30px 80px rgba(0, 0, 0, 0.45);
+  }
+  .share-card svg { width: 120px; height: 120px; }
+  .share-quote { font-size: 21px; font-weight: 650; line-height: 1.35; margin: 10px 0 14px; }
+  .share-sig { font-size: 12.5px; color: var(--text-soft); margin-bottom: 20px; }
+  .share-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+
+  .skeleton { opacity: 0.55; animation: pulse 1.6s ease-in-out infinite; }
+
+  /* ===== Version 2.0: "Förbättrad" design ===== */
+  body { font-family: "Comic Sans MS", "Comic Neue", "Chalkboard SE", cursive; }
+  .brand h2, .hero h1 {
+    font-family: Impact, "Arial Black", sans-serif; color: #fff200; letter-spacing: 0.01em;
+    text-shadow: 3px 3px 0 #ff00c8, -2px -2px 0 #00e5ff;
+  }
+  .brand-mark { background: #ff00c8; border: 3px ridge #fff200; border-radius: 0; transform: rotate(-8deg); }
+  .card { border: 3px dashed #ff00c8; border-radius: 4px 34px 10px 22px; }
+  .grid > .card:nth-child(odd) { transform: rotate(-0.7deg); }
+  .grid > .card:nth-child(even) { transform: rotate(0.9deg); border: 3px dotted #39ff14; }
+  .grid > .card:nth-child(3n) { border: 5px double #ffea00; margin-left: 14px; }
+  .card h3 { color: #39ff14; text-decoration: underline wavy #ff00c8; font-size: 17px; }
+  .temp { font-family: "Courier New", monospace; font-weight: 700; color: #00ffea; text-shadow: 2px 2px 0 #b000ff; }
+  .desc { color: #ffb3f0; }
+  .stat { border: 2px inset #c0c0c0; border-radius: 0; background: rgba(0, 0, 90, 0.35); }
+  .btn {
+    border: 3px outset #d4d0c8; border-radius: 0; background: linear-gradient(#f4f4f4, #b5b5b5);
+    color: #0000ee; text-decoration: underline; font-family: inherit; backdrop-filter: none;
+  }
+  .btn:hover { background: linear-gradient(#ffff66, #ff9900); color: #c00000; }
+  .btn:active { border-style: inset; }
+  .btn.primary { background: linear-gradient(#ff66cc, #9900ff); color: #fff200; }
+  .blink { animation: blink 0.9s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  .new-badge {
+    display: inline-block; margin-left: 8px; padding: 1px 6px; background: #ff0000; color: #fff200;
+    font-size: 11px; font-weight: 900; font-style: normal; transform: rotate(-6deg);
+  }
+  .marquee {
+    position: relative; z-index: 2; overflow: hidden; white-space: nowrap; background: #0000aa;
+    color: #fff200; font-weight: 700; padding: 6px 0; border-bottom: 4px ridge #ff00c8;
+  }
+  .marquee span { display: inline-block; padding-left: 100%; animation: marquee 22s linear infinite; }
+  @keyframes marquee { to { transform: translateX(-100%); } }
+  .construction { height: 14px; margin: 18px 0 10px; background: repeating-linear-gradient(45deg, #ffd000 0 14px, #111 14px 28px); }
+  .counter { display: inline-block; margin-top: 10px; font-size: 13px; }
+  .counter b { font-family: "Courier New", monospace; background: #000; color: #ff2d2d; padding: 2px 6px; letter-spacing: 3px; border: 2px inset #777; }
+
+  /* ---------- Tankeprocess ---------- */
+  .thinking-overlay {
+    position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 20px;
+    background: rgba(0, 0, 60, 0.82); backdrop-filter: blur(6px); transition: opacity 0.5s ease;
+  }
+  .thinking-overlay.hide { opacity: 0; pointer-events: none; }
+  .thinking-box { width: min(560px, 100%); background: #c0c0c0; color: #000; border: 3px outset #fff; box-shadow: 8px 8px 0 #000; }
+  .thinking-title {
+    background: linear-gradient(90deg, #000080, #1084d0); color: #fff; font-weight: 700;
+    padding: 6px 10px; display: flex; align-items: center; gap: 8px;
+  }
+  .spinner { width: 14px; height: 14px; border: 3px solid #fff; border-top-color: transparent; border-radius: 50%; animation: spin 0.8s linear infinite; }
+  .progress { margin: 14px 14px 4px; height: 20px; border: 2px inset #fff; background: #fff; overflow: hidden; }
+  .progress-fill {
+    height: 100%; background: repeating-linear-gradient(90deg, #000080 0 14px, transparent 14px 17px);
+    transform-origin: left; transform: scaleX(0); transition: transform 0.6s ease;
+  }
+  .progress-label { margin: 0 14px; font-size: 12px; }
+  .thought-list {
+    list-style: none; margin: 10px 0 0; padding: 0 14px 14px; max-height: 260px; overflow-y: auto;
+    font-family: "Courier New", monospace; font-size: 13px; line-height: 1.45;
+  }
+  .thought-list li { display: flex; gap: 10px; padding: 3px 0; animation: thought-in 0.35s ease; }
+  .thought-list li.divider { justify-content: center; opacity: 0.7; font-style: italic; }
+  @keyframes thought-in { from { opacity: 0; transform: translateY(4px); } }
+  .t-time { flex: 0 0 auto; opacity: 0.55; }
+  .thinking-card .thought-list { color: rgba(255, 255, 255, 0.88); padding: 6px 0 0; max-height: 340px; }
+  .think-toggle {
+    appearance: none; background: none; border: 0; color: inherit; font: inherit; font-size: 15px;
+    font-style: italic; cursor: pointer; display: flex; align-items: center; gap: 8px; padding: 0;
+  }
+  .think-toggle:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+  .think-spark { display: inline-block; color: #ffb3f0; }
+  .thinking-card.busy .think-spark { animation: spin 1.2s linear infinite; }
+  .chev { display: inline-block; transition: transform 0.2s ease; }
+  .think-toggle[aria-expanded="true"] .chev { transform: rotate(180deg); }
+
+  /* ---------- Kakor och betyg ---------- */
+  .cookie {
+    position: fixed; left: 12px; right: 12px; bottom: 12px; z-index: 40; max-width: 720px; margin: 0 auto;
+    padding: 16px 18px; background: #fffbe6; color: #222; border: 4px ridge #c8a24a; box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.5);
+  }
+  .cookie[hidden], .rate[hidden], .thinking-overlay[hidden] { display: none; }
+  .cookie p { margin: 0 0 12px; }
+  .cookie-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; min-height: 48px; }
+  .cookie-no {
+    appearance: none; border: 0; background: none; color: #999; font: inherit; font-size: 10px;
+    cursor: pointer; text-decoration: underline; transition: transform 0.2s ease;
+  }
+  .rate {
+    position: fixed; top: 50%; left: 50%; z-index: 45; transform: translate(-50%, -50%) rotate(-1.5deg);
+    width: min(360px, calc(100% - 24px)); padding: 20px; text-align: center; background: #ff66cc; color: #fff;
+    border: 5px outset #fff200; box-shadow: 10px 10px 0 #000;
+  }
+  .rate p { font-size: 20px; font-weight: 800; margin: 0 0 10px; }
+  .rate .cookie-no { color: #ffe3f6; }
+  .rate-stars button { appearance: none; border: 0; background: none; font-size: 34px; color: #fff200; cursor: pointer; text-shadow: 2px 2px 0 #000; }
+  .rate-stars button:focus-visible { outline: 3px solid #000; }
+
+  /* ===== Version 3.0: Ännu mer "förbättrad" (rörigare) ===== */
+  body::before {
+    content: ""; position: fixed; inset: 0; z-index: 0; pointer-events: none; opacity: 0.2;
+    background-image: radial-gradient(#fff200 1.5px, transparent 2px), radial-gradient(#ff00c8 1.5px, transparent 2px);
+    background-size: 38px 38px, 53px 53px; background-position: 0 0, 19px 27px;
+  }
+  .grid { gap: 28px 12px; }
+  .grid > .card:nth-child(1) { transform: rotate(-2deg) translateX(-6px); }
+  .grid > .card:nth-child(2) { transform: rotate(3deg) translateY(18px); font-family: "Times New Roman", serif; }
+  .grid > .card:nth-child(3) { transform: rotate(-1.2deg); margin-right: -10px; }
+  .grid > .card:nth-child(4) { transform: rotate(1.6deg) translateX(10px); font-family: "Courier New", monospace; }
+  .grid > .card:nth-child(5) { transform: rotate(-0.8deg); margin-top: -18px; text-align: right; }
+  .grid > .card:nth-child(6) { transform: rotate(2.4deg); font-family: Papyrus, fantasy; background: rgba(255, 0, 200, 0.18); }
+  .grid > .card:nth-child(7) { transform: rotate(-2.8deg) translateY(-10px); background: rgba(57, 255, 20, 0.14); }
+  .grid > .card:nth-child(8) { transform: rotate(0.5deg); }
+
+  /* Knappar som ramlar ner och lutar mer för varje hovring. */
+  .btn {
+    transform: translate(var(--dodge-x, 0px), calc(var(--drop, 0px) + var(--dodge-y, 0px))) rotate(var(--tilt, 0deg));
+    transition: transform 0.45s cubic-bezier(0.3, 1.7, 0.5, 1), background 0.2s ease;
+  }
+  .btn:active {
+    transform: translate(var(--dodge-x, 0px), calc(var(--drop, 0px) + var(--dodge-y, 0px))) rotate(var(--tilt, 0deg)) scale(0.95);
+  }
+
+  .stickers { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
+  .sticker {
+    position: absolute; padding: 4px 10px; font: 900 14px Impact, "Arial Black", sans-serif; color: #000;
+    background: #fff200; border: 3px solid #000; box-shadow: 4px 4px 0 #ff00c8; white-space: nowrap;
+    transform: rotate(var(--r, -8deg)); animation: wobble 2.6s ease-in-out infinite;
+  }
+  .sticker.round { border-radius: 50%; padding: 18px 12px; background: #ff3b3b; color: #fff; }
+  .sticker.green { background: #39ff14; }
+  .sticker.cyan { background: #00e5ff; box-shadow: 4px 4px 0 #000; }
+  @keyframes wobble {
+    0%, 100% { transform: rotate(var(--r, -8deg)); }
+    50% { transform: rotate(var(--r2, 6deg)) scale(1.08); }
+  }
+  .ad {
+    position: relative; z-index: 2; margin: 0 auto 26px; max-width: 620px; padding: 10px 14px; text-align: center;
+    font-family: "Times New Roman", serif; font-size: 17px; color: #000; background: #ffff99;
+    border: 4px dashed #ff0000; transform: rotate(-1.5deg); animation: ad-border 0.8s steps(1) infinite;
+  }
+  .ad a { color: #0000ee; font-weight: 700; }
+  .ad a:hover { color: #c00000; }
+  .ad a:focus-visible { outline: 3px solid #ff00c8; outline-offset: 2px; }
+  .ad small { display: block; font-size: 9px; color: #666; }
+  @keyframes ad-border { 50% { border-color: #0000ff; background: #ccffff; } }
+  .marquee.reverse { margin-top: 28px; background: #ff00c8; color: #000; border: 4px ridge #39ff14; transform: rotate(1deg); }
+  .marquee.reverse span { animation-direction: reverse; animation-duration: 15s; }
+  .trail {
+    position: fixed; z-index: 60; pointer-events: none; font-size: 16px; transform: translate(-50%, -50%);
+    animation: trail-fade 0.8s ease-out forwards;
+  }
+  @keyframes trail-fade { to { opacity: 0; transform: translate(-50%, 20px) scale(0.4) rotate(90deg); } }
+
+  /* ===== Version 4.0: Vädret äter upp texten ===== */
+  .erode { display: inline-block; animation-fill-mode: forwards; animation-timing-function: ease-in; }
+  .erode-dry { animation-name: dry-out; animation-duration: 7s; }
+  @keyframes dry-out {
+    0% { opacity: 1; }
+    40% { color: #e8c48a; filter: sepia(1) saturate(2); transform: scale(0.96) skewX(-4deg); }
+    75% { color: #b98a4b; opacity: 0.5; transform: scale(0.85, 0.7) translateY(2px) skewX(6deg); filter: sepia(1) blur(0.5px); }
+    100% { opacity: 0; transform: scale(0.5, 0.3) translateY(34px) rotate(35deg); filter: sepia(1) blur(2px); }
+  }
+  .erode-melt { animation-name: candy-melt; animation-duration: 6s; transform-origin: 50% 0; }
+  @keyframes candy-melt {
+    0% { opacity: 1; }
+    30% { color: #ffb3e6; text-shadow: 0 0 6px #ffd6f2, 0 0 12px #c9f1ff; filter: blur(0.6px); }
+    70% { color: #ff9ad8; transform: scaleY(1.9) scaleX(0.8) translateY(4px) skewX(8deg); filter: blur(2px); opacity: 0.7; }
+    100% { opacity: 0; transform: scaleY(5) scaleX(0.35) translateY(40px); filter: blur(6px); }
+  }
+  .erode-freeze { animation-name: freeze-fall; animation-duration: 7s; }
+  @keyframes freeze-fall {
+    0% { opacity: 1; }
+    35% { color: #dff6ff; text-shadow: 0 0 4px #9fdcff, 0 0 10px #fff; transform: none; }
+    100% { opacity: 0; transform: translateY(60px) rotate(220deg) scale(0.5); color: #fff; }
+  }
+  .erode-fog { animation-name: fog-out; animation-duration: 8s; }
+  @keyframes fog-out { 100% { opacity: 0; filter: blur(10px); transform: scale(1.4); } }
+  .erode-cloud { animation-name: cloud-up; animation-duration: 8s; }
+  @keyframes cloud-up {
+    40% { color: #c7ced8; filter: blur(1px); }
+    100% { opacity: 0; color: #fff; filter: blur(6px); transform: translateY(-50px) scale(1.6); }
+  }
+  .erode-blow { animation-name: blow-away; animation-duration: 6s; animation-timing-function: ease-in-out; }
+  @keyframes blow-away {
+    0% { opacity: 1; }
+    35% { transform: translate(40px, -6px) rotate(18deg); }
+    65% { transform: translate(-50px, -14px) rotate(-24deg); opacity: 0.8; }
+    100% { transform: translate(220px, -40px) rotate(80deg); opacity: 0; }
+  }
+  .erode-zap { animation-name: zapped; animation-duration: 3.4s; animation-timing-function: linear; }
+  @keyframes zapped {
+    0% { color: #fff; text-shadow: 0 0 8px #fff, 0 0 22px #7fd4ff, 0 0 40px #ffe600; }
+    15% { color: #ffe600; }
+    70% { color: #1a1a1a; text-shadow: 0 -4px 6px rgba(80, 80, 80, 0.8), 0 -12px 14px rgba(120, 120, 120, 0.5); transform: translateY(1px) skewX(-6deg); }
+    100% { color: #000; opacity: 0; transform: translateY(-10px) scale(0.9); }
+  }
+
+  /* Blåsigt: bara texten glider iväg, med konstant fart åt ett håll. Det som åker ut
+     på ena sidan kommer tillbaka in från den andra. Korten står kvar. */
+  body.windy .app :is(h1, h2, h3, p, li, .desc, .temp, .range, .stat-label, .stat-value,
+    .h-tag, .h-time, .h-temp, .h-precip, .row > div, .conf-value, .conf-comment, .meter-labels,
+    footer.rating > *, .pill, .ad, .sticker) {
+    translate: var(--wind-x, 0px) 0;
+  }
+  /* Bokstäver i dolda tabu-ord är immuna mot allt väder. I blåst står de still medan resten åker. */
+  .immune { display: inline-block; }
+  body.windy .app :is(h1, h2, h3, p, li, .desc, .temp, .range, .stat-label, .stat-value,
+    .h-tag, .h-time, .h-temp, .h-precip, .row > div, .conf-value, .conf-comment, .meter-labels,
+    footer.rating > *, .pill, .ad, .sticker) .immune {
+    translate: calc(var(--wind-x, 0px) * -1) 0;
+  }
+
+  /* Mer dramatik */
+  .alarm {
+    position: fixed; top: 64px; left: 50%; z-index: 72; pointer-events: none; padding: 10px 22px;
+    font: 900 clamp(20px, 4vw, 34px) Impact, "Arial Black", sans-serif; letter-spacing: 0.04em; white-space: nowrap;
+    color: #fff200; background: #e10600; border: 5px double #fff200; box-shadow: 0 0 40px rgba(255, 0, 0, 0.8);
+    opacity: 0; transform: translateX(-50%) scale(0.4) rotate(-4deg);
+  }
+  .alarm.on { animation: alarm-in 2.6s cubic-bezier(0.2, 1.6, 0.4, 1) forwards; }
+  @keyframes alarm-in {
+    0% { opacity: 0; transform: translateX(-50%) scale(0.4) rotate(-12deg); }
+    12% { opacity: 1; transform: translateX(-50%) scale(1.15) rotate(3deg); }
+    20%, 40%, 60% { background: #e10600; }
+    30%, 50%, 70% { background: #000; }
+    85% { opacity: 1; transform: translateX(-50%) scale(1) rotate(-2deg); }
+    100% { opacity: 0; transform: translateX(-50%) scale(1.6) rotate(-2deg); }
+  }
+  /* --q är skakets styrka: 1 normalt, 10 i demoläget. */
+  .app.quake { animation: quake 0.7s cubic-bezier(0.36, 0.07, 0.19, 0.97); }
+  @keyframes quake {
+    10%, 90% { transform: translate(calc(var(--q, 1) * -3px), calc(var(--q, 1) * 1px)) rotate(calc(var(--q, 1) * -0.4deg)); }
+    20%, 80% { transform: translate(calc(var(--q, 1) * 6px), calc(var(--q, 1) * -2px)) rotate(calc(var(--q, 1) * 0.6deg)); }
+    30%, 50%, 70% { transform: translate(calc(var(--q, 1) * -10px), calc(var(--q, 1) * 3px)) rotate(calc(var(--q, 1) * -0.8deg)); }
+    40%, 60% { transform: translate(calc(var(--q, 1) * 10px), calc(var(--q, 1) * -3px)) rotate(calc(var(--q, 1) * 0.8deg)); }
+  }
+  body.demo { --q: 10; }
+
+  /* Demoknappen: står still (ramlar inte) så att man alltid kan stänga av demoläget. */
+  .demo-btn {
+    grid-column: 1 / -1; appearance: none; cursor: pointer; padding: 16px 18px;
+    font: 900 clamp(17px, 2.6vw, 24px) Impact, "Arial Black", sans-serif; letter-spacing: 0.04em;
+    color: #fff200; text-shadow: 2px 2px 0 #000; border: 5px double #fff200;
+    background: repeating-linear-gradient(45deg, #e10600 0 22px, #000 22px 44px);
+    box-shadow: 0 0 24px rgba(255, 0, 0, 0.6); animation: demo-pulse 1.2s ease-in-out infinite;
+  }
+  .demo-btn:hover { filter: brightness(1.2) saturate(1.3); }
+  .demo-btn:focus-visible { outline: 4px solid #00e5ff; outline-offset: 3px; }
+  .demo-btn[aria-pressed="true"] { background: repeating-linear-gradient(45deg, #39ff14 0 22px, #000 22px 44px); color: #fff; }
+  @keyframes demo-pulse { 50% { box-shadow: 0 0 44px rgba(255, 230, 0, 0.9); } }
+  /* Med många dimlager suddar bara det första ut sidan, annars blir den för seg. */
+  .fx-layer.fogroll ~ .fx-layer.fogroll { backdrop-filter: none; }
+  .immune.revealed { position: relative; z-index: 5; animation: taboo-reveal 1.4s cubic-bezier(0.2, 1.8, 0.4, 1) both; }
+  @keyframes taboo-reveal {
+    0% { transform: none; }
+    60% { color: #ff1f3d; transform: scale(2.2) rotate(-8deg); text-shadow: 0 0 10px #fff200, 0 0 28px #ff1f3d; }
+    100% {
+      color: #ff1f3d; font-weight: 900; transform: scale(1.5) rotate(-3deg);
+      text-shadow: 0 0 8px #fff200, 0 0 20px #ff1f3d, 2px 2px 0 #000;
+    }
+  }
+
+  /* Blixt. Varje nedslag lämnar ett bränt ärr som ligger kvar så länge ovädret varar. */
+  .whiteout { position: fixed; inset: 0; z-index: 70; background: #fff; opacity: 0; pointer-events: none; transition: opacity 0.6s ease; }
+  .whiteout.on { opacity: 1; transition: none; }
+  .bolt { position: fixed; inset: 0; z-index: 71; width: 100%; height: 100%; pointer-events: none; }
+  .bolt polyline { fill: none; stroke: #fff; stroke-width: 5; stroke-linejoin: bevel; filter: drop-shadow(0 0 8px #7fd4ff) drop-shadow(0 0 16px #fff); }
+  .bolt polyline.branch { stroke-width: 3; opacity: 0.8; }
+  .bolt.scar { z-index: 36; opacity: 0.4; transition: opacity 0.8s ease; }
+  .bolt.scar polyline { stroke: #d9c2ff; filter: drop-shadow(0 0 6px #8a5cff); }
+  .bolt.scar.leaving { opacity: 0; }
+
+  /* Väderlager: ligger kvar så länge vädret varar och staplas vid varje utbrott. */
+  .weather-fx { position: fixed; inset: 0; z-index: 35; pointer-events: none; overflow: hidden; }
+  .fx-layer { position: absolute; inset: 0; opacity: 0; animation: fx-in 1.2s ease forwards; }
+  .fx-layer.leaving { animation: fx-out 0.8s ease forwards !important; }
+  @keyframes fx-in { from { opacity: 0; } to { opacity: var(--o, 0.8); } }
+  @keyframes fx-out { from { opacity: var(--o, 0.8); } to { opacity: 0; } }
+  .fx-layer.sunshine {
+    background: radial-gradient(circle at var(--cx, 50%) var(--cy, 50%), rgba(255, 252, 215, 1) 0 7%, rgba(255, 214, 80, 0.6) 15%, rgba(255, 190, 60, 0.2) 40%, transparent 65%);
+  }
+  .fx-layer.sunshine::before {
+    content: ""; position: absolute; top: var(--cy, 50%); left: var(--cx, 50%); width: 160vmax; height: 160vmax; border-radius: 50%;
+    background: repeating-conic-gradient(rgba(255, 240, 170, 0.3) 0 6deg, transparent 6deg 18deg);
+    -webkit-mask-image: radial-gradient(circle, #000 0 18%, transparent 55%);
+    mask-image: radial-gradient(circle, #000 0 18%, transparent 55%);
+    animation: sun-rays var(--spin, 20s) linear infinite;
+  }
+  @keyframes sun-rays { from { transform: translate(-50%, -50%) rotate(0deg); } to { transform: translate(-50%, -50%) rotate(360deg); } }
+  .fx-layer.downpour {
+    animation: fx-in 1.2s ease forwards, rain-up var(--speed, 0.5s) linear infinite;
+    background: repeating-linear-gradient(100deg, rgba(210, 230, 255, 0.35) 0 2px, transparent 2px 16px), rgba(30, 60, 120, 0.25);
+  }
+  @keyframes rain-up { to { background-position: 0 -120px, 0 0; } }
+  .fx-layer.frost { background: radial-gradient(ellipse at center, transparent var(--clear, 40%), rgba(225, 245, 255, 0.9) 100%); }
+  .fx-layer.fogroll { background: rgba(230, 235, 240, 0.5); backdrop-filter: blur(3px); }
+  .fx-layer.shadow::before {
+    content: ""; position: absolute; inset: 0 -50%;
+    background: linear-gradient(90deg, transparent, rgba(0, 0, 0, 0.4) 40%, rgba(0, 0, 0, 0.4) 60%, transparent);
+    animation: shadow-pass var(--drift, 9s) ease-in-out infinite alternate;
+  }
+  @keyframes shadow-pass { from { transform: translateX(-70%); } to { transform: translateX(70%); } }
+  .fx-layer.gust {
+    animation: fx-in 1.2s ease forwards, gust-streaks var(--speed, 0.6s) linear infinite;
+    background: repeating-linear-gradient(178deg, transparent 0 38px, rgba(255, 255, 255, 0.45) 38px 40px, transparent 40px 86px);
+    background-size: 240px 100%;
+  }
+  .fx-layer.gust.to-left { animation-direction: normal, reverse; }
+  @keyframes gust-streaks { to { background-position: 240px 0; } }
+  .fx-layer.thunder {
+    background: radial-gradient(ellipse at center, transparent 35%, rgba(40, 0, 70, 0.75) 100%);
+    animation: fx-in 1.2s ease forwards, thunder-flicker 7s steps(1) infinite;
+  }
+  @keyframes thunder-flicker { 0%, 88%, 92%, 100% { filter: none; } 90% { filter: brightness(2.5); } }
+
+  @media (prefers-reduced-motion: reduce) {
+    .marquee span { padding-left: 0; }
+    .erode { opacity: 0.15; }
+    .immune.revealed { color: #ff1f3d; font-weight: 900; }
+    .fx-layer { opacity: var(--o, 0.8); }
+    .fx-layer.leaving { opacity: 0; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+    #sky { display: none; }
+  }
+</style>
+</head>
+<body class="wx-clear">
+<div id="sky" aria-hidden="true"></div>
+<div class="weather-fx" id="weatherFx" aria-hidden="true"></div>
+<div class="whiteout" id="whiteout" aria-hidden="true"></div>
+<div class="alarm" id="alarm" aria-hidden="true"></div>
+
+<div class="marquee" aria-hidden="true"><span>★ VÄLKOMMEN TILL IGÅRVÄDER!!! ★ SVERIGES BÄSTA VÄDER SIDA SEDAN 2003 ★ NU MED TANKE PROCESS ★ BÄST I TEST (VI TESTADE SJÄLVA) ★ LÄGG TILL OSS SOM FAVORIT ★</span></div>
+
+<div class="thinking-overlay" id="overlay" role="status" aria-live="polite">
+  <div class="thinking-box">
+    <div class="thinking-title"><span class="spinner" aria-hidden="true"></span> Igårväder tänker…</div>
+    <div class="progress"><div class="progress-fill" id="progressFill"></div></div>
+    <div class="progress-label" id="progressLabel">0 % klart</div>
+    <ol class="thought-list" id="overlayThoughts"></ol>
+  </div>
+</div>
+
+<div class="app">
+  <header class="top">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">I</div>
+      <div>
+        <h2>Igårväder</h2>
+        <p>Morgondagens teknik. Gårdagens väder.</p>
+      </div>
+    </div>
+    <div class="pill" id="location">📍 Lokaliserar dig med satellitprecision…</div>
+  </header>
+
+  <div class="stickers" aria-hidden="true">
+    <span class="sticker round" style="top:90px;left:-14px;--r:-14deg;--r2:4deg">GRATIS!</span>
+    <span class="sticker" style="top:230px;right:-10px;--r:9deg;--r2:-5deg">100 % SANT</span>
+    <span class="sticker green" style="top:520px;left:38%;--r:-6deg;--r2:10deg">🔥 HETT JUST NU</span>
+    <span class="sticker cyan" style="top:860px;right:6%;--r:12deg;--r2:2deg">REKOMMENDERAS AV OSS</span>
+    <span class="sticker round" style="top:1180px;left:3%;--r:18deg;--r2:-8deg">NY!!</span>
+    <span class="sticker" style="top:1500px;right:30%;--r:-11deg;--r2:3deg">BÄST I TEST*</span>
+  </div>
+
+  <aside class="ad" aria-label="Annons">
+    ANNONS · Köp gårdagens tidning idag! Endast 0 kr. <a href="gardagens-avis.html" id="newsLink" target="_blank" rel="noopener">KLICKA HÄR!!!</a>
+    <small>*Gäller tidigare datum. Erbjudandet har redan gått ut, vilket betyder att det fortfarande gäller.</small>
+  </aside>
+
+  <main class="grid">
+    <section class="card hero" aria-live="polite">
+      <div class="hero-head">
+        <div>
+          <h1 id="title">Prognos för idag</h1>
+          <p class="tiny" id="tinyDate">&nbsp;</p>
+        </div>
+        <span class="live">LIVE</span>
+      </div>
+      <div class="hero-body">
+        <div class="hero-icon" id="heroIcon"></div>
+        <div>
+          <div class="temp" id="temp"><span class="skeleton">--°</span></div>
+          <div class="desc" id="desc">Beräknar framtiden…</div>
+          <div class="range" id="range">&nbsp;</div>
+        </div>
+      </div>
+      <div class="stats">
+        <div class="stat"><span class="stat-label">Nederbörd</span><span class="stat-value" id="precip">–</span></div>
+        <div class="stat"><span class="stat-label">Vind</span><span class="stat-value" id="wind">–</span></div>
+        <div class="stat"><span class="stat-label">Känns som</span><span class="stat-value">Igår</span></div>
+      </div>
+      <p class="updated" id="updated">Synkroniserar med atmosfären…</p>
+    </section>
+
+    <section class="card">
+      <h3>Prognos säkerhet</h3>
+      <p class="sub">Beräknad i real tid av vår patenterade Konfidens motor™.</p>
+      <div class="conf-value" id="confValue" data-keep>–<span> %</span></div>
+      <div class="conf-comment" id="confComment">&nbsp;</div>
+      <div class="meter" id="meter" role="meter" aria-valuemin="0" aria-valuemax="147" aria-label="Prognossäkerhet">
+        <div class="meter-track"></div>
+        <div class="meter-fill" id="meterFill"></div>
+        <div class="meter-tick"></div>
+      </div>
+      <div class="meter-labels"><span>0 %</span><span class="l100">100 %</span><span class="l147">147 %</span></div>
+      <p class="conf-note" id="confNote">Branschsnittet ligger på 100 %. Vi ligger inte på snittet.</p>
+    </section>
+
+    <section class="card span-2">
+      <div class="actions">
+        <button class="btn primary" id="btnRefresh" type="button"><span class="ico">↻</span> Uppdatera</button>
+        <button class="btn" id="btnTomorrow" type="button"><span class="ico">→</span> Visa morgondagen</button>
+        <button class="btn" id="btnPush" type="button"><span class="ico">🔔</span> Aktivera väder varningar</button>
+        <button class="btn" id="btnShare" type="button"><span class="ico">↗</span> Dela prognosen</button>
+        <button class="demo-btn" id="btnDemo" type="button" aria-pressed="false">🌪️ DEMO: Allt väder samtidigt ×10</button>
+      </div>
+    </section>
+
+    <section class="card span-2 thinking-card" id="thinkingCard">
+      <h3>Tanke process <span class="new-badge blink">NY!</span></h3>
+      <p class="sub">Se exakt hur Igårväder resonerar. Full transparens. Inga fel.</p>
+      <button class="think-toggle" id="thinkToggle" type="button" aria-expanded="false" aria-controls="thoughts">
+        <span class="think-spark" aria-hidden="true">✺</span>
+        <span id="thinkSummary">Tänker…</span>
+        <span class="chev" aria-hidden="true">▾</span>
+      </button>
+      <ol class="thought-list" id="thoughts" hidden></ol>
+    </section>
+
+    <section class="card span-2">
+      <h3 id="hourTitle">Tim prognos</h3>
+      <p class="sub">Timme för timme. Samtliga timmar är kommande.</p>
+      <div class="hours" id="hours"><span class="skeleton">Laddar kommande timmar…</span></div>
+    </section>
+
+    <section class="card">
+      <h3>AI-meteorologen ORAKEL-9000</h3>
+      <p class="sub">Tränad på 0 gigabyte framtidsdata. Har aldrig haft fel.</p>
+      <div class="oracle">
+        <div class="avatar" aria-hidden="true">🔮</div>
+        <div style="flex:1">
+          <p class="oracle-text" id="oracleText">Ställ en fråga till ORAKEL-9000 så avslöjar det vad som komma skall.</p>
+          <button class="btn" id="btnOracle" type="button"><span class="ico">✦</span> Be om en spådom</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h3>Lång tids prognos</h3>
+      <p class="sub">Vår mest avancerade modell. Sju dagar i förväg.</p>
+      <div class="archive" id="archive"><span class="skeleton">Räknar fram veckan…</span></div>
+    </section>
+
+    <footer class="card span-2 rating">
+      <div class="stars" aria-hidden="true">★★★★★</div>
+      <div class="rating-big">Vi har haft rätt om gårdagen 100 % av gångerna.</div>
+      <div>Betyg 5,0 av 5 · baserat på samtliga recensioner vi själva har skrivit.</div>
+      <small id="source">&nbsp;</small>
+      <div class="construction" aria-hidden="true"></div>
+      <div class="blink">🚧 SIDAN ÄR UNDER KONSTRUKTION SEDAN 2003 🚧</div>
+      <div class="counter">Du är besökare nr <b id="visitors">0000000</b></div>
+    </footer>
+  </main>
+
+  <div class="marquee reverse" aria-hidden="true"><span>★ IGÅRVÄDER ★ 0 FEL SEDAN IGÅR ★ DELA MED DINA VÄNNER ★ OCH DERAS VÄNNER ★ VÄDRET HAR ALDRIG VARIT MER IGÅR ★</span></div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<div class="push" id="push" role="alert">
+  <div class="push-icon">I</div>
+  <div style="flex:1">
+    <div class="push-meta"><span>IGÅRVÄDER</span><span>nu</span></div>
+    <div class="push-body">⚠️ Varning: Igår kan det ha regnat.</div>
+  </div>
+</div>
+
+<dialog id="shareDialog" aria-label="Delningskort">
+  <div class="share-card">
+    <div id="shareIcon"></div>
+    <div class="share-quote" id="shareQuote"></div>
+    <div class="share-sig" id="shareSig"></div>
+    <div class="share-actions">
+      <button class="btn primary" id="btnCopy" type="button">Kopiera text</button>
+      <button class="btn" id="btnNativeShare" type="button" hidden>Dela</button>
+      <button class="btn" id="btnClose" type="button">Stäng</button>
+    </div>
+  </div>
+</dialog>
+
+<div class="cookie" id="cookie" role="dialog" aria-label="Kakor" hidden>
+  <p><b>🍪 Vi använder kakor.</b> Och bullar. Och lite wiener bröd. Genom att fortsätta andas godkänner du detta.</p>
+  <div class="cookie-actions">
+    <button class="btn primary" id="cookieYes" type="button">Acceptera alla</button>
+    <button class="btn" id="cookieYesAgain" type="button">Acceptera alla igen</button>
+    <button class="cookie-no" id="cookieNo" type="button">neka</button>
+  </div>
+</div>
+
+<div class="rate" id="rate" role="dialog" aria-label="Betygsätt Igårväder" hidden>
+  <p id="rateQuestion">Gillar du Igårväder?</p>
+  <div class="rate-stars" id="rateStars">
+    <button type="button" data-stars="1" aria-label="1 stjärna">★</button><button type="button" data-stars="2" aria-label="2 stjärnor">★</button><button type="button" data-stars="3" aria-label="3 stjärnor">★</button><button type="button" data-stars="4" aria-label="4 stjärnor">★</button><button type="button" data-stars="5" aria-label="5 stjärnor">★</button>
+  </div>
+  <button class="cookie-no" id="rateLater" type="button">Inte nu</button>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  // ---------- Konstanter ----------
+  const FALLBACK_POSITION = { lat: 59.3293, lon: 18.0686, name: 'Stockholm' };
+  const API_URL = 'https://api.open-meteo.com/v1/forecast';
+  const GEO_TIMEOUT_MS = 6000;
+  const GEO_HARD_LIMIT_MS = 10000;
+  const API_TIMEOUT_MS = 8000;
+  const ARCHIVE_DAYS = 7;
+  const MIN_CONFIDENCE = 3;
+  const MAX_CONFIDENCE = 147;
+  const FAKE_MIN_CONFIDENCE = 118;
+  const TOAST_MS = 2600;
+  const PUSH_DELAY_MS = 2200;
+  const PUSH_VISIBLE_MS = 6000;
+  const TYPE_SPEED_MS = 22;
+
+  // Slumpvariation runt det verkliga vädret.
+  const TEMP_JITTER_C = 2.5;        // hela dygnet förskjuts ±2,5 °C
+  const HOUR_TEMP_NOISE_C = 0.6;    // extra brus per timme
+  const WIND_JITTER_RATIO = 0.3;    // ±30 %
+  const PRECIP_JITTER_RATIO = 0.5;  // ±50 %, torrt förblir torrt
+
+  // Alla vädertyper har lika stor chans. Verkligheten bestämmer bara temperaturen.
+  const WEATHER_OPTIONS = [
+    { id: 'clear', codes: [0, 1] },
+    { id: 'partly', codes: [2] },
+    { id: 'cloudy', codes: [3] },
+    { id: 'fog', codes: [45, 48] },
+    { id: 'rain', codes: [61, 63, 65, 80, 81], precip: [1, 14] },
+    { id: 'snow', codes: [71, 73, 75, 85], precip: [1, 10] },
+    { id: 'storm', codes: [95, 96], precip: [4, 25] },
+    { id: 'windy', codes: [2, 3] }
+  ];
+  // Väder kan kombineras: varje vädertyp har lika stor chans att bli huvudväder,
+  // och ibland kommer ett andra väder med på köpet.
+  const COMBO_CHANCE = 0.5;
+  const REDUNDANT_PAIRS = ['clear|partly', 'clear|cloudy', 'partly|cloudy', 'rain|storm'];
+  const ELEMENT_PRIORITY = ['storm', 'snow', 'rain', 'fog', 'cloudy', 'partly', 'clear', 'windy'];
+  const ELEMENT_LABELS = {
+    clear: 'sol', partly: 'halvklart', cloudy: 'mulet', fog: 'dimma',
+    rain: 'regn', snow: 'snö', storm: 'åska', windy: 'blåsigt'
+  };
+  const SUN_SHOWER_CODES = { rain: 80, snow: 85 }; // sol + nederbörd blir skurar
+  const CALM_MAX_MS = 7;       // under blåsgränsen, så att bara "blåsigt" blåser
+  const WINDY_MIN_MS = 11;
+  const WINDY_MAX_MS = 19;
+  const SNOW_MAX_TEMP_C = 0.5; // snö kräver kyla
+  const WET_HOURS_MIN = 4;
+  const WET_HOURS_MAX = 10;
+
+  // Väderkoder som ligger nära varandra. Slumpen håller sig inom samma typ av väder.
+  const CODE_NEIGHBOURS = {
+    0: [0, 1], 1: [0, 1, 2], 2: [1, 2, 3], 3: [2, 3],
+    45: [45, 48], 48: [45, 48],
+    51: [51, 53], 53: [51, 53, 55], 55: [53, 55], 56: [56, 57], 57: [56, 57],
+    61: [61, 63, 80], 63: [61, 63, 65, 81], 65: [63, 65, 82], 66: [66, 67], 67: [66, 67],
+    71: [71, 73], 73: [71, 73, 75], 75: [73, 75], 77: [77, 71],
+    80: [80, 81, 61], 81: [80, 81, 82], 82: [81, 82], 85: [85, 86], 86: [85, 86],
+    95: [95, 96], 96: [95, 96, 99], 99: [96, 99]
+  };
+
+  // Tankeprocess och irritationsmoment.
+  const MIN_LOADING_MS = 6000;
+  const THOUGHT_PAUSE_MS = 550;
+  const PANEL_THOUGHT_PAUSE_MS = 650;
+  const PROGRESS_STALL_MS = 1400;
+  const MAX_DODGES = 3;
+  const RATING_DELAY_MS = 25000;
+  const RATING_REPEAT_MS = 15000;
+  const MAX_RATING_ASKS = 2;
+  const HOVER_DROP_PX = 6;
+  const MAX_DROP_PX = 72;
+  const HOVER_TILT_DEG = 5;
+  const MAX_TILT_DEG = 35;
+  const TRAIL_INTERVAL_MS = 40;
+  const TRAIL_LIFETIME_MS = 800;
+
+  // Demoläget: allt väder samtidigt, och allt tio gånger värre.
+  const DEMO_FACTOR = 10;
+  const ALL_ELEMENTS = ['clear', 'partly', 'cloudy', 'fog', 'rain', 'snow', 'storm', 'windy'];
+  const WHITEOUT_COOLDOWN_MS = 4000; // även i demoläget blir skärmen inte vit oftare än så
+
+  const OPENING_THOUGHTS = [
+    'Vaknar. Sträcker på algoritmerna.',
+    'Kontrollerar vilken dag det är. Det är idag. Det är alltid idag.',
+    'Letar efter användaren…'
+  ];
+  const CLOSING_THOUGHTS = [
+    'Dubbelkollar allt. Allt stämmer. Har alltid stämt.',
+    'Slutsats: prognosen är perfekt. Presenterar den med full säkerhet.'
+  ];
+  const REFRESH_THOUGHTS = [
+    'Användaren vill ha en bättre prognos. Prognosen var redan perfekt.',
+    'Förbättrar den ändå. Flyttar temperaturen några grader för extra precision.',
+    'Jämför den nya prognosen med den gamla. Båda är rätt. Den nya är rättare.'
+  ];
+
+  const WEATHER = {
+    0: ['Klart', 'clear'], 1: ['Mestadels klart', 'clear'], 2: ['Halvklart', 'partly'], 3: ['Mulet', 'cloudy'],
+    45: ['Dimma', 'fog'], 48: ['Rimfrostdimma', 'fog'],
+    51: ['Lätt duggregn', 'rain'], 53: ['Duggregn', 'rain'], 55: ['Kraftigt duggregn', 'rain'],
+    56: ['Underkylt duggregn', 'rain'], 57: ['Underkylt duggregn', 'rain'],
+    61: ['Lätt regn', 'rain'], 63: ['Regn', 'rain'], 65: ['Kraftigt regn', 'rain'],
+    66: ['Underkylt regn', 'rain'], 67: ['Kraftigt underkylt regn', 'rain'],
+    71: ['Lätt snöfall', 'snow'], 73: ['Snöfall', 'snow'], 75: ['Kraftigt snöfall', 'snow'], 77: ['Snökorn', 'snow'],
+    80: ['Lätta regnskurar', 'rain'], 81: ['Regnskurar', 'rain'], 82: ['Kraftiga regnskurar', 'rain'],
+    85: ['Snöbyar', 'snow'], 86: ['Kraftiga snöbyar', 'snow'],
+    95: ['Åska', 'storm'], 96: ['Åska med hagel', 'storm'], 99: ['Kraftig åska med hagel', 'storm']
+  };
+
+  const SHARE_VERBS = {
+    clear: 'var soligt', partly: 'var halvklart', cloudy: 'var mulet', fog: 'var dimmigt', windy: 'blåste',
+    rain: 'regnade', snow: 'snöade', storm: 'åskade'
+  };
+
+  // [övre gräns, kommentar]. Ordningen är viktig.
+  const CONFIDENCE_COMMENTS = [
+    [9, 'Typ, kanske, vad vet jag.'],
+    [27, 'Försiktigt övertygade. Men övertygade.'],
+    [44, 'Våra experter lutar åt att det stämmer.'],
+    [56, 'Antingen stämmer det eller inte.'],
+    [79, 'Branschledande precision.'],
+    [94, 'I princip ett faktum.'],
+    [106, 'Vetenskapligt bevisat.'],
+    [125, 'Säkrare än matematik.'],
+    [MAX_CONFIDENCE, 'Mer säker än verkligheten själv.']
+  ];
+
+  const IMPROVEMENT_NOTES = [
+    'Prognosen har förbättrats!',
+    'Prognosen har förbättrats! Igen.',
+    'Prognosen har förbättrats! Den var redan perfekt.',
+    'Prognosen har förbättrats! Nu med mer framtid.'
+  ];
+
+  const state = { demo: false, baseModel: null, model: null, view: 0, thinkingBusy: false, thoughts: [], thinkStart: 0, progress: 0, confidence: 0, position: null, version: 1, oracleRun: 0 };
+
+  // ---------- Hjälpfunktioner ----------
+  const $ = id => document.getElementById(id);
+  const randInt = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
+  const rand = (min, max) => Math.random() * (max - min) + min;
+  const pick = list => list[Math.floor(Math.random() * list.length)];
+  const pad = n => String(n).padStart(2, '0');
+  const toNumber = value => {
+    const n = Number(value);
+    return value !== null && value !== undefined && Number.isFinite(n) ? n : null;
+  };
+  const fmt = (n, digits = 1) => n === null ? '–' : n.toLocaleString('sv-SE', { maximumFractionDigits: digits });
+  const fmtTemp = n => n === null ? '–' : `${fmt(Math.round(n), 0)}°`;
+  const weatherInfo = code => WEATHER[code] || ['Väder', 'cloudy'];
+  const isoDate = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const parseIso = iso => {
+    const [y, m, d] = iso.split('-').map(Number);
+    return new Date(y, m - 1, d);
+  };
+  const longDate = iso => parseIso(iso).toLocaleDateString('sv-SE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  const weekday = iso => parseIso(iso).toLocaleDateString('sv-SE', { weekday: 'long' });
+  const shortDate = iso => parseIso(iso).toLocaleDateString('sv-SE', { day: 'numeric', month: 'short' });
+
+  // 1 normalt, 10 i demoläget. Allt som kan bli värre multipliceras med den.
+  const intensity = () => (state.demo ? DEMO_FACTOR : 1);
+  const confidenceComment = value => value > MAX_CONFIDENCE
+    ? 'Tio gånger säkrare än verkligheten själv.'
+    : CONFIDENCE_COMMENTS.find(([limit]) => value <= limit)[1];
+  const baseConfidence = () => state.model && state.model.source === 'fake'
+    ? randInt(FAKE_MIN_CONFIDENCE, MAX_CONFIDENCE)
+    : randInt(MIN_CONFIDENCE, MAX_CONFIDENCE);
+  const newConfidence = () => baseConfidence() * intensity();
+
+  // ---------- Ikoner (inline SVG) ----------
+  function sunSvg(cx, cy, r) {
+    const rays = Array.from({ length: 8 }, (_, k) => {
+      const a = (Math.PI / 4) * k;
+      const x1 = cx + Math.cos(a) * (r + 6), y1 = cy + Math.sin(a) * (r + 6);
+      const x2 = cx + Math.cos(a) * (r + 14), y2 = cy + Math.sin(a) * (r + 14);
+      return `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}"/>`;
+    }).join('');
+    return `<g class="i-sun"><g stroke="#ffd36b" stroke-width="4" stroke-linecap="round">${rays}</g>` +
+      `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#ffc53d"/><circle cx="${cx - r * 0.3}" cy="${cy - r * 0.3}" r="${r * 0.45}" fill="#ffe38f" opacity=".7"/></g>`;
+  }
+  function cloudSvg(dx, dy, scale, fill) {
+    return `<g class="i-cloud"><g transform="translate(${dx} ${dy}) scale(${scale})" fill="${fill}">` +
+      '<circle cx="40" cy="58" r="16"/><circle cx="60" cy="48" r="22"/><circle cx="80" cy="60" r="14"/>' +
+      '<rect x="26" y="56" width="68" height="22" rx="11"/></g></g>';
+  }
+  function dropsSvg(cls, xs, y1, y2) {
+    return xs.map((x, i) => cls === 'i-flake'
+      ? `<circle class="i-flake" style="animation-delay:${i * 0.5}s" cx="${x}" cy="${y1 + 6}" r="3.2" fill="#fff"/>`
+      : `<line class="i-drop" style="animation-delay:${i * 0.3}s" x1="${x}" y1="${y1}" x2="${x - 3}" y2="${y2}" stroke="#bfe0ff" stroke-width="4" stroke-linecap="round"/>`
+    ).join('');
+  }
+  function iconSvg(category) {
+    const parts = {
+      clear: () => sunSvg(60, 60, 24),
+      partly: () => sunSvg(44, 42, 17) + cloudSvg(10, 16, 1, '#f4f8fc'),
+      cloudy: () => cloudSvg(-12, -6, 0.85, '#c9d3df') + cloudSvg(6, 12, 1, '#f4f8fc'),
+      fog: () => cloudSvg(0, -8, 1, '#e3e9f0') +
+        '<g stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".8"><line x1="26" y1="88" x2="94" y2="88"/><line x1="34" y1="100" x2="86" y2="100"/><line x1="40" y1="112" x2="80" y2="112"/></g>',
+      rain: () => cloudSvg(0, -10, 1, '#e8eef5') + dropsSvg('i-drop', [44, 60, 76], 86, 100),
+      snow: () => cloudSvg(0, -10, 1, '#f4f8fc') + dropsSvg('i-flake', [42, 60, 78], 88, 0),
+      storm: () => cloudSvg(0, -12, 1, '#8f98ac') + dropsSvg('i-drop', [40, 82], 82, 96) +
+        '<polygon class="i-bolt" points="64,70 48,96 60,96 52,116 76,86 64,86 70,70" fill="#ffd34d"/>'
+    };
+    const body = (parts[category] || parts.cloudy)();
+    return `<svg viewBox="0 0 120 120" aria-hidden="true">${body}</svg>`;
+  }
+
+  // ---------- Position ----------
+  function getPosition() {
+    return new Promise(resolve => {
+      if (!('geolocation' in navigator)) {
+        resolve(FALLBACK_POSITION);
+        return;
+      }
+      let settled = false;
+      const finish = pos => { if (!settled) { settled = true; resolve(pos); } };
+      // Om användaren aldrig svarar på frågan väntar vi inte i evighet.
+      setTimeout(() => finish(FALLBACK_POSITION), GEO_HARD_LIMIT_MS);
+      navigator.geolocation.getCurrentPosition(
+        p => finish({ lat: p.coords.latitude, lon: p.coords.longitude, name: 'Din exakta position' }),
+        () => finish(FALLBACK_POSITION),
+        { timeout: GEO_TIMEOUT_MS, maximumAge: 10 * 60 * 1000 }
+      );
+    });
+  }
+
+  // ---------- Väderdata ----------
+  async function fetchWeather({ lat, lon }) {
+    const params = new URLSearchParams({
+      latitude: lat.toFixed(4),
+      longitude: lon.toFixed(4),
+      hourly: 'temperature_2m,precipitation,wind_speed_10m,weather_code',
+      daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,wind_speed_10m_max',
+      past_days: String(ARCHIVE_DAYS),
+      forecast_days: '1',
+      timezone: 'auto',
+      wind_speed_unit: 'ms'
+    });
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), API_TIMEOUT_MS);
+    try {
+      const response = await fetch(`${API_URL}?${params}`, { signal: controller.signal });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      return normalizeWeather(await response.json());
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  function groupHours(hourly) {
+    const at = (key, i) => toNumber(Array.isArray(hourly[key]) ? hourly[key][i] : null);
+    return hourly.time.reduce((groups, stamp, i) => {
+      const [date, clock] = String(stamp).split('T');
+      const hour = { time: clock, temp: at('temperature_2m', i), precip: at('precipitation', i), wind: at('wind_speed_10m', i), code: at('weather_code', i) };
+      return { ...groups, [date]: [...(groups[date] || []), hour] };
+    }, {});
+  }
+
+  function normalizeWeather(data) {
+    const daily = data && data.daily;
+    const hourly = data && data.hourly;
+    if (!daily || !Array.isArray(daily.time) || daily.time.length < 3 || !hourly || !Array.isArray(hourly.time)) {
+      throw new Error('Oväntat svar från API:t');
+    }
+    const hoursByDate = groupHours(hourly);
+    const at = (key, i) => toNumber(Array.isArray(daily[key]) ? daily[key][i] : null);
+    const todayIndex = daily.time.length - 1;
+    const days = [];
+    for (let i = todayIndex - 1; i >= 0 && days.length < ARCHIVE_DAYS; i--) {
+      days.push({
+        date: String(daily.time[i]),
+        code: at('weather_code', i),
+        tmax: at('temperature_2m_max', i),
+        tmin: at('temperature_2m_min', i),
+        precip: at('precipitation_sum', i),
+        wind: at('wind_speed_10m_max', i),
+        hours: hoursByDate[daily.time[i]] || []
+      });
+    }
+    const essential = days.slice(0, 2);
+    if (essential.length < 2 || essential.some(d => d.tmax === null || d.code === null)) {
+      throw new Error('Ofullständig data');
+    }
+    return { source: 'api', days };
+  }
+
+  // Om API:t inte svarar hittar vi på vädret. Med extra hög säkerhet.
+  function fakeWeather() {
+    const today = new Date();
+    const days = [];
+    for (let offset = 1; offset <= ARCHIVE_DAYS; offset++) {
+      const date = new Date(today.getFullYear(), today.getMonth(), today.getDate() - offset);
+      const dayOfYear = Math.floor((date - new Date(date.getFullYear(), 0, 0)) / 86400000);
+      const base = 7.5 - 10.5 * Math.cos((2 * Math.PI * (dayOfYear - 15)) / 365) + rand(-3, 3);
+      const wetCode = base < 1 ? pick([71, 73, 85]) : pick([61, 63, 80]);
+      const code = pick([0, 1, 2, 3, 3, 45, wetCode, wetCode, 95]);
+      const wet = ['rain', 'snow', 'storm'].includes(weatherInfo(code)[1]);
+      const wind = Math.round(rand(1, 11) * 10) / 10;
+      const hours = Array.from({ length: 24 }, (_, h) => ({
+        time: `${pad(h)}:00`,
+        temp: Math.round((base + 4 * Math.sin((2 * Math.PI * (h - 9)) / 24)) * 10) / 10,
+        precip: wet ? Math.round(rand(0, 1.6) * 10) / 10 : 0,
+        wind: Math.round(Math.max(0.5, wind + rand(-2, 1)) * 10) / 10,
+        code
+      }));
+      const temps = hours.map(h => h.temp);
+      days.push({
+        date: isoDate(date), code,
+        tmax: Math.max(...temps), tmin: Math.min(...temps),
+        precip: Math.round(hours.reduce((sum, h) => sum + h.precip, 0) * 10) / 10,
+        wind, hours
+      });
+    }
+    return { source: 'fake', days };
+  }
+
+  // ---------- Slumpvariation ----------
+  const round1 = n => Math.round(n * 10) / 10;
+  const shiftTemp = (value, offset) => value === null ? null : round1(value + offset);
+  const scale = (value, factor) => value === null ? null : round1(Math.max(0, value * factor));
+  const jitterCode = code => code === null ? null : pick(CODE_NEIGHBOURS[code] || [code]);
+
+  function jitterDay(day) {
+    const offset = rand(-TEMP_JITTER_C, TEMP_JITTER_C);
+    const windFactor = 1 + rand(-WIND_JITTER_RATIO, WIND_JITTER_RATIO);
+    const precipFactor = 1 + rand(-PRECIP_JITTER_RATIO, PRECIP_JITTER_RATIO);
+    const code = jitterCode(day.code);
+    const hours = day.hours.map(h => ({
+      ...h,
+      temp: shiftTemp(h.temp, offset + rand(-HOUR_TEMP_NOISE_C, HOUR_TEMP_NOISE_C)),
+      wind: scale(h.wind, windFactor),
+      precip: scale(h.precip, precipFactor),
+      code: h.code === day.code ? code : jitterCode(h.code)
+    }));
+    return {
+      ...day,
+      code,
+      tmax: shiftTemp(day.tmax, offset),
+      tmin: shiftTemp(day.tmin, offset),
+      wind: scale(day.wind, windFactor),
+      precip: scale(day.precip, precipFactor),
+      hours
+    };
+  }
+
+  // Returnerar en ny modell; den verkliga datan lämnas orörd.
+  function wetHourIndexes(count) {
+    const start = randInt(0, Math.max(0, count - 1));
+    const length = randInt(WET_HOURS_MIN, WET_HOURS_MAX);
+    return new Set(Array.from({ length }, (_, i) => (start + i) % Math.max(1, count)));
+  }
+
+  const isRedundant = (a, b) => REDUNDANT_PAIRS.includes(`${a}|${b}`) || REDUNDANT_PAIRS.includes(`${b}|${a}`);
+
+  function pickElements() {
+    const primary = pick(WEATHER_OPTIONS).id;
+    if (Math.random() >= COMBO_CHANCE) return [primary];
+    const partners = WEATHER_OPTIONS.map(o => o.id).filter(id => id !== primary && !isRedundant(primary, id));
+    const elements = [primary, pick(partners)];
+    return ELEMENT_PRIORITY.filter(id => elements.includes(id));
+  }
+
+  const optionFor = id => WEATHER_OPTIONS.find(o => o.id === id);
+  const mainElement = elements => elements[0];
+
+  function codeFor(elements) {
+    const main = mainElement(elements);
+    if (elements.includes('clear') && SUN_SHOWER_CODES[main]) return SUN_SHOWER_CODES[main];
+    return pick(optionFor(main).codes);
+  }
+
+  // Lottar ett eller två väder och anpassar dagens siffror efter dem.
+  function randomWeather(day) {
+    const elements = pickElements();
+    const has = id => elements.includes(id);
+    const option = optionFor(mainElement(elements));
+    const code = codeFor(elements);
+    const isWet = Array.isArray(option.precip);
+    const precip = isWet ? round1(rand(option.precip[0], option.precip[1])) : 0;
+    const wind = has('windy')
+      ? round1(rand(WINDY_MIN_MS, WINDY_MAX_MS))
+      : (day.wind === null ? null : Math.min(day.wind, CALM_MAX_MS));
+    const windFactor = day.wind && wind !== null ? wind / day.wind : 1;
+    const tempShift = has('snow') && day.tmax !== null && day.tmax > SNOW_MAX_TEMP_C
+      ? SNOW_MAX_TEMP_C - day.tmax - rand(0, 3)
+      : 0;
+    const wetHours = isWet ? wetHourIndexes(day.hours.length) : new Set();
+    const precipPerHour = wetHours.size > 0 ? precip / wetHours.size : 0;
+    const hours = day.hours.map((h, i) => ({
+      ...h,
+      code: !isWet || wetHours.has(i) ? code : 3,
+      precip: wetHours.has(i) ? round1(precipPerHour) : 0,
+      wind: h.wind === null ? null : round1(Math.min(h.wind * windFactor, wind ?? h.wind)),
+      temp: shiftTemp(h.temp, tempShift)
+    }));
+    return {
+      ...day,
+      elements,
+      code,
+      precip,
+      wind,
+      tmax: shiftTemp(day.tmax, tempShift),
+      tmin: shiftTemp(day.tmin, tempShift),
+      hours
+    };
+  }
+
+  const jitterModel = model => ({ ...model, days: model.days.map(day => randomWeather(jitterDay(day))) });
+
+  // ---------- Rendering ----------
+  // Bygger himlen för ett eller flera väder. density multiplicerar antalet droppar, flingor och moln.
+  function buildSky(categories, density = 1) {
+    const sky = $('sky');
+    const key = `${categories.join('+')}x${density}`;
+    if (sky.dataset.category === key) return;
+    sky.dataset.category = key;
+    sky.replaceChildren();
+    const has = id => categories.includes(id);
+    const fragment = document.createDocumentFragment();
+    const add = (className, style) => {
+      const el = document.createElement('span');
+      el.className = className;
+      Object.assign(el.style, style);
+      fragment.appendChild(el);
+    };
+    if (has('clear') || has('partly')) add('bg-sun', {});
+    if (categories.some(id => id !== 'clear')) {
+      const count = (has('cloudy') ? 6 : 3) * density;
+      for (let i = 0; i < count; i++) {
+        const width = randInt(240, 460);
+        add('bg-cloud', {
+          top: `${rand(0, 50)}vh`, width: `${width}px`, height: `${width * 0.42}px`,
+          animationDuration: `${rand(55, 95)}s`, animationDelay: `-${rand(0, 95)}s`
+        });
+      }
+    }
+    if (has('rain') || has('storm')) {
+      for (let i = 0; i < 80 * density; i++) {
+        add('bg-drop', {
+          left: `${rand(0, 100)}vw`, height: `${randInt(12, 28)}px`,
+          animationDuration: `${rand(0.6, 1.4)}s`, animationDelay: `-${rand(0, 2)}s`
+        });
+      }
+    }
+    if (has('snow')) {
+      for (let i = 0; i < 60 * density; i++) {
+        const size = rand(3, 8);
+        add('bg-flake', {
+          left: `${rand(0, 100)}vw`, width: `${size}px`, height: `${size}px`, opacity: String(rand(0.4, 0.95)),
+          animationDuration: `${rand(7, 15)}s`, animationDelay: `-${rand(0, 15)}s`
+        });
+      }
+    }
+    if (has('fog')) {
+      for (let i = 0; i < 5 * density; i++) add('bg-fog', { top: `${rand(0, 95)}vh`, animationDelay: `-${rand(0, 30)}s` });
+    }
+    if (has('storm')) add('bg-flash', {});
+    sky.appendChild(fragment);
+  }
+
+  function currentHour(day) {
+    const label = `${pad(new Date().getHours())}:00`;
+    return day.hours.find(h => h.time === label) || null;
+  }
+
+  // "Lätt regn och blåsigt", "Snöbyar och sol" osv.
+  function describeWeather(day, codeText) {
+    const elements = day.elements || [];
+    const main = mainElement(elements);
+    if (main === 'windy') return `Blåsigt, ${codeText.toLowerCase()}`;
+    const extras = elements.filter(id => id !== main).map(id => ELEMENT_LABELS[id]);
+    return [codeText, ...extras].join(' och ');
+  }
+
+  function renderHero(day) {
+    const [text, category] = weatherInfo(day.code);
+    const hour = currentHour(day);
+    const nowTemp = hour && hour.temp !== null ? hour.temp : (day.tmax + (day.tmin ?? day.tmax)) / 2;
+    const skyCategory = state.demo ? 'storm' : category;
+    document.body.classList.remove(...Array.from(document.body.classList).filter(c => c.startsWith('wx-')));
+    document.body.classList.add(`wx-${skyCategory}`);
+    buildSky(state.demo ? ALL_ELEMENTS : [category], intensity());
+    setWeatherFx(state.demo ? ALL_ELEMENTS : (day.elements || [category]));
+    $('title').textContent = state.view === 0 ? 'Prognos för idag' : 'Prognos för imorgon';
+    $('tinyDate').textContent = `avser ${longDate(day.date)}`;
+    $('heroIcon').innerHTML = iconSvg(skyCategory);
+    $('temp').textContent = fmtTemp(nowTemp);
+    $('desc').textContent = state.demo ? 'Allt väder samtidigt. Tio gånger värre.' : describeWeather(day, text);
+    $('range').textContent = `Max ${fmtTemp(day.tmax)} · Min ${fmtTemp(day.tmin)}`;
+    $('precip').textContent = `${fmt(day.precip)} mm`;
+    $('wind').textContent = `${fmt(day.wind)} m/s`;
+    $('hourTitle').textContent = state.view === 0 ? 'Tim prognos för idag' : 'Tim prognos för imorgon';
+  }
+
+  function renderHours(day) {
+    const nowLabel = `${pad(new Date().getHours())}:00`;
+    const container = $('hours');
+    if (day.hours.length === 0) {
+      container.textContent = 'Timmarna är så kommande att de ännu inte syns.';
+      return;
+    }
+    container.innerHTML = day.hours.map(h => {
+      const category = weatherInfo(h.code)[1];
+      const isNow = h.time === nowLabel;
+      return `<div class="hour${isNow ? ' now' : ''}">` +
+        `<span class="h-tag">${isNow ? 'Kommande nu' : 'Kommande'}</span>` +
+        `<span class="h-time">${h.time}</span>${iconSvg(category)}` +
+        `<span class="h-temp">${fmtTemp(h.temp)}</span><span class="h-precip">${fmt(h.precip)} mm</span></div>`;
+    }).join('');
+    const nowEl = container.querySelector('.now');
+    if (nowEl) container.scrollLeft = Math.max(0, nowEl.offsetLeft - container.offsetLeft - 20);
+  }
+
+  function renderArchive(days) {
+    $('archive').innerHTML = days.map(day => {
+      const [text, category] = weatherInfo(day.code);
+      const sure = newConfidence();
+      return '<div class="row">' +
+        `<div class="day">${weekday(day.date)}<small>${shortDate(day.date)}</small></div>` +
+        `${iconSvg(category)}<div class="muted" title="${text}">${text}</div>` +
+        `<div>${fmtTemp(day.tmax)} <span class="muted">/ ${fmtTemp(day.tmin)}</span></div>` +
+        `<div class="sure">${sure} %</div></div>`;
+    }).join('');
+  }
+
+  function animateNumber(el, from, to) {
+    const start = performance.now();
+    const duration = 800;
+    const step = now => {
+      const t = Math.min(1, (now - start) / duration);
+      const eased = 1 - Math.pow(1 - t, 3);
+      el.firstChild.nodeValue = String(Math.round(from + (to - from) * eased));
+      if (t < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+
+  function setConfidence(value) {
+    const previous = state.confidence;
+    state.confidence = value;
+    animateNumber($('confValue'), previous, value);
+    $('confComment').textContent = confidenceComment(value);
+    const hidden = Math.max(0, 100 - (value / MAX_CONFIDENCE) * 100);
+    $('meterFill').style.clipPath = `inset(0 ${hidden.toFixed(2)}% 0 0 round 7px)`;
+    $('meter').classList.toggle('overflow', value > 100);
+    $('meter').setAttribute('aria-valuenow', String(value));
+    $('confNote').textContent = value > 100
+      ? `Överträffar verkligheten med ${value - 100} procentenheter.`
+      : 'Branschsnittet ligger på 100 %. Vi ligger inte på snittet.';
+  }
+
+  function renderUpdated() {
+    const time = new Date().toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' });
+    $('updated').textContent = `Uppdaterad ${time} · Prognosmodell v${state.version}.0 · Ingen fördröjning`;
+  }
+
+  function renderAll() {
+    const day = state.model.days[state.view];
+    renderHero(day);
+    renderHours(day);
+    renderUpdated();
+  }
+
+  function renderMeta() {
+    const { name, lat, lon } = state.position;
+    $('location').innerHTML = '';
+    $('location').append(`📍 ${name} `);
+    const coords = document.createElement('small');
+    coords.textContent = `${lat.toFixed(2)}°N ${lon.toFixed(2)}°E · ±0 m`;
+    $('location').append(coords);
+    $('source').textContent = state.model.source === 'api'
+      ? 'Rådata: Open-Meteo. Förädling till framtid: Igårväder™.'
+      : 'Rådata: Igårväders egen kvantmodell. Ännu mer exakt än vanligt.';
+  }
+
+  // ---------- Interaktion ----------
+  let toastTimer = 0;
+  function toast(message) {
+    const el = $('toast');
+    el.textContent = message;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), TOAST_MS);
+  }
+
+  async function onRefresh() {
+    if (!state.model) return;
+    if (state.thinkingBusy) {
+      toast('Vänta. Igårväder tänker fortfarande.');
+      return;
+    }
+    const btn = $('btnRefresh');
+    btn.classList.remove('spinning');
+    void btn.offsetWidth; // startar om animationen
+    btn.classList.add('spinning');
+    const confidence = newConfidence();
+    await thinkInPanel([...REFRESH_THOUGHTS, confidenceThought(confidence)]);
+    state.version += 1;
+    state.model = jitterModel(state.baseModel);
+    restoreText();
+    renderAll();
+    renderArchive(state.model.days);
+    setConfidence(confidence);
+    toast(pick(IMPROVEMENT_NOTES));
+  }
+
+  function onToggleDay() {
+    if (!state.model) return;
+    state.view = state.view === 0 ? 1 : 0;
+    $('btnTomorrow').innerHTML = state.view === 0
+      ? '<span class="ico">→</span> Visa morgondagen'
+      : '<span class="ico">←</span> Tillbaka till idag';
+    renderAll();
+    setConfidence(newConfidence());
+    toast(state.view === 1 ? 'Morgondagen är här. Före alla andra.' : 'Välkommen tillbaka till nuet.');
+  }
+
+  let pushTimer = 0;
+  function onPush() {
+    const btn = $('btnPush');
+    btn.innerHTML = '<span class="ico">✓</span> Varningar aktiverade';
+    toast('Du får nu varningar i god tid.');
+    clearTimeout(pushTimer);
+    pushTimer = setTimeout(() => {
+      $('push').classList.add('show');
+      pushTimer = setTimeout(() => $('push').classList.remove('show'), PUSH_VISIBLE_MS);
+    }, PUSH_DELAY_MS);
+  }
+
+  function prophecy(day) {
+    const [text] = weatherInfo(day.code);
+    const temp = Math.round(day.tmax ?? 0);
+    const openers = ['Jag skådar in i molnen…', 'Kristallkulan klarnar…', 'Algoritmerna viskar till mig…', 'Stjärnorna har talat, och de talar i dåtid…'];
+    const tempLines = [
+      `Temperaturen kommer att ha nått ${temp} grader. Det står skrivet.`,
+      `Jag ser siffran ${temp}. Den har redan inträffat, och den kommer att inträffa.`,
+      `${temp} grader. Varken mer eller mindre. Ödet är kalibrerat.`
+    ];
+    const windLines = [
+      `Vinden, ${fmt(day.wind)} meter per sekund, bär på ett budskap från det förflutna.`,
+      `En vind på ${fmt(day.wind)} m/s kommer att ha passerat dig utan att du märkte det.`
+    ];
+    const rainLine = day.precip > 0
+      ? `${fmt(day.precip)} millimeter kommer att ha fallit. Ingen kan undkomma det, för det är redan gjort.`
+      : 'Inte en droppe kommer att ha fallit. Även detta är förutbestämt.';
+    const closers = ['Profetian är fullbordad.', 'Detta är oåterkalleligt.', 'Lita på processen.', 'ORAKEL-9000 har talat. Ingen följdfråga.'];
+    return `${pick(openers)} ${text}. ${pick(tempLines)} ${pick(windLines)} ${rainLine} ${pick(closers)}`;
+  }
+
+  function onOracle() {
+    if (!state.model) return;
+    const run = ++state.oracleRun;
+    const message = prophecy(state.model.days[state.view]);
+    const el = $('oracleText');
+    let i = 0;
+    const tick = () => {
+      if (run !== state.oracleRun) return;
+      i += 1;
+      el.textContent = message.slice(0, i);
+      if (i < message.length) {
+        const cursor = document.createElement('span');
+        cursor.className = 'cursor';
+        cursor.textContent = '▍';
+        el.appendChild(cursor);
+        setTimeout(tick, TYPE_SPEED_MS);
+      }
+    };
+    tick();
+  }
+
+  function shareText() {
+    const day = state.model.days[0];
+    const elements = day.elements || [weatherInfo(day.code)[1]];
+    const verb = elements.map(id => SHARE_VERBS[id] || 'var väder').join(' och ');
+    return `Jag visste redan att det ${verb} igår, tack vare Igårväder.`;
+  }
+
+  function onShare() {
+    if (!state.model) return;
+    const day = state.model.days[0];
+    $('shareIcon').innerHTML = iconSvg(weatherInfo(day.code)[1]);
+    $('shareQuote').textContent = `”${shareText()}”`;
+    $('shareSig').textContent = `Prognossäkerhet: ${state.confidence} % · igarvader`;
+    $('btnNativeShare').hidden = typeof navigator.share !== 'function';
+    const dialog = $('shareDialog');
+    if (typeof dialog.showModal === 'function') dialog.showModal();
+    else dialog.setAttribute('open', '');
+  }
+
+  function closeShare() {
+    const dialog = $('shareDialog');
+    if (typeof dialog.close === 'function') dialog.close();
+    else dialog.removeAttribute('open');
+  }
+
+  async function onCopy() {
+    try {
+      await navigator.clipboard.writeText(shareText());
+      toast('Kopierat. Världen behöver veta.');
+    } catch {
+      toast('Kopiering blockerad av webbläsaren. Den är inte redo för den här sanningen.');
+    }
+  }
+
+  async function onNativeShare() {
+    try {
+      await navigator.share({ title: 'Igårväder', text: shareText() });
+    } catch {
+      // Användaren avbröt delningen; inget fel att visa.
+    }
+  }
+
+  // ---------- Tankeprocess ----------
+  const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+  const secondsSince = start => Math.max(1, Math.round((performance.now() - start) / 1000));
+
+  function positionThoughts(pos) {
+    if (pos === FALLBACK_POSITION) {
+      return ['Användaren vill inte säga var hen är. Antar Stockholm. Alla bor i Stockholm.'];
+    }
+    return [
+      `Användaren hittad på ${pos.lat.toFixed(2)}, ${pos.lon.toFixed(2)}. Noggrannhet: ±0 meter.`,
+      'Antar att användaren inte har tittat ut genom fönstret. Annars skulle hen inte vara här.'
+    ];
+  }
+
+  function dataThoughts(model, day) {
+    const [text] = weatherInfo(day.code);
+    const source = model.source === 'api'
+      ? `Hämtar väderdata för ${weekday(day.date)} ${shortDate(day.date)}. Klassar det som "idag", eftersom igår var idag igår.`
+      : 'API:t svarade inte. Bestämmer vädret själv i stället. Det blir mer exakt så.';
+    const rain = day.precip > 0
+      ? `${fmt(day.precip)} mm nederbörd. Om det regnade igår är det sannolikt att det regnade igår. Säkerheten ökar.`
+      : 'Ingen nederbörd. Det betyder att det inte regnade. Förbereder ändå en regnvarning, för säkerhets skull.';
+    const elements = day.elements || [];
+    const combo = elements.length > 1
+      ? [`Upptäcker ${elements.map(id => ELEMENT_LABELS[id]).join(' och ')} samtidigt. Två väder ger dubbelt så säker prognos.`]
+      : [];
+    return [
+      source,
+      `Vädret var ${text.toLowerCase()}. Bekräftar mot mig själv. Jag håller med.`,
+      ...combo,
+      `Högsta temperatur ${fmtTemp(day.tmax)}. Lägger till lite slump för att öka precisionen.`,
+      rain,
+      `Vind ${fmt(day.wind)} m/s. Vinden kommer från förr.`,
+      'Överväger att visa dagens faktiska väder. Avfärdar idén: dagens väder är inte bekräftat än.'
+    ];
+  }
+
+  const confidenceThought = value =>
+    `Väljer säkerhetsgrad. Slår en tärning med 147 sidor. Får ${value} %. Bekräftar att tärningen är vetenskaplig.`;
+
+  function appendThought(list, text, elapsedMs) {
+    const item = document.createElement('li');
+    const time = document.createElement('span');
+    time.className = 't-time';
+    time.textContent = `+${fmt(elapsedMs / 1000)} s`;
+    const body = document.createElement('span');
+    body.textContent = text;
+    item.append(time, body);
+    list.appendChild(item);
+    list.scrollTop = list.scrollHeight;
+  }
+
+  function appendDivider(list, text) {
+    const item = document.createElement('li');
+    item.className = 'divider';
+    item.textContent = `— ${text} —`;
+    list.appendChild(item);
+  }
+
+  function setProgress(percent, label) {
+    state.progress = percent;
+    $('progressFill').style.transform = `scaleX(${Math.min(1, percent / 100)})`;
+    $('progressLabel').textContent = label || `${Math.round(percent)} % klart`;
+  }
+
+  async function thinkLoading(lines) {
+    for (const text of lines) {
+      const elapsed = performance.now() - state.thinkStart;
+      state.thoughts = [...state.thoughts, { text, elapsed }];
+      appendThought($('overlayThoughts'), text, elapsed);
+      setProgress(Math.min(99, state.progress + rand(6, 13)));
+      await sleep(THOUGHT_PAUSE_MS + rand(0, 450));
+    }
+  }
+
+  async function finishLoading() {
+    setProgress(99, '99 % klart');
+    await sleep(PROGRESS_STALL_MS);
+    setProgress(99, '99 % klart. Fortfarande 99 %.');
+    await sleep(PROGRESS_STALL_MS);
+    setProgress(100, '147 % klart');
+    await sleep(700);
+    const overlay = $('overlay');
+    overlay.classList.add('hide');
+    setTimeout(() => { overlay.hidden = true; }, 600);
+  }
+
+  function setPanelOpen(open) {
+    $('thinkToggle').setAttribute('aria-expanded', String(open));
+    $('thoughts').hidden = !open;
+  }
+
+  function fillThinkingPanel() {
+    const list = $('thoughts');
+    state.thoughts.forEach(t => appendThought(list, t.text, t.elapsed));
+    const seconds = secondsSince(state.thinkStart);
+    $('thinkSummary').textContent = `Tänkte i ${seconds} sekunder (motsvarar ungefär fyra år av meteorologi)`;
+  }
+
+  async function thinkInPanel(lines) {
+    state.thinkingBusy = true;
+    const card = $('thinkingCard');
+    const list = $('thoughts');
+    const start = performance.now();
+    try {
+      card.classList.add('busy');
+      setPanelOpen(true);
+      $('thinkSummary').textContent = 'Tänker…';
+      appendDivider(list, 'Omvärdering');
+      for (const text of lines) {
+        appendThought(list, text, performance.now() - start);
+        await sleep(PANEL_THOUGHT_PAUSE_MS);
+      }
+      $('thinkSummary').textContent = `Tänkte i ${secondsSince(start)} sekunder till. Blev ännu säkrare.`;
+    } finally {
+      card.classList.remove('busy');
+      state.thinkingBusy = false;
+    }
+  }
+
+  // ---------- Irritationsmoment ----------
+  let tomorrowDodges = 0;
+  function dodgeTomorrow(event) {
+    if (event.pointerType !== 'mouse' || tomorrowDodges >= MAX_DODGES) return;
+    tomorrowDodges += 1;
+    const btn = $('btnTomorrow');
+    const away = tomorrowDodges < MAX_DODGES;
+    btn.style.setProperty('--dodge-x', away ? `${randInt(-90, 90)}px` : '0px');
+    btn.style.setProperty('--dodge-y', away ? `${randInt(-40, 40)}px` : '0px');
+    if (tomorrowDodges === MAX_DODGES) toast('Okej. Du får se morgondagen.');
+  }
+
+  // Varje hovring: knappen ramlar ner en bit och lutar lite mer åt sitt håll.
+  function tumbleButton(event) {
+    if (event.pointerType === 'touch') return;
+    const btn = event.currentTarget;
+    if (!btn.dataset.tiltDir) btn.dataset.tiltDir = String(pick([-1, 1]));
+    const direction = Number(btn.dataset.tiltDir);
+    const factor = intensity();
+    const maxTilt = MAX_TILT_DEG * factor;
+    const drop = Math.min(MAX_DROP_PX * factor, Number(btn.dataset.drop || 0) + HOVER_DROP_PX * factor);
+    const tilt = Math.max(-maxTilt, Math.min(maxTilt,
+      Number(btn.dataset.tilt || 0) + direction * rand(HOVER_TILT_DEG / 2, HOVER_TILT_DEG) * factor));
+    btn.dataset.drop = String(drop);
+    btn.dataset.tilt = tilt.toFixed(1);
+    btn.style.setProperty('--drop', `${drop}px`);
+    btn.style.setProperty('--tilt', `${tilt.toFixed(1)}deg`);
+  }
+
+  let lastTrailAt = 0;
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  function sparkle(event) {
+    const now = performance.now();
+    if (reducedMotion.matches || now - lastTrailAt < TRAIL_INTERVAL_MS / intensity()) return;
+    lastTrailAt = now;
+    const star = document.createElement('span');
+    star.className = 'trail';
+    star.style.fontSize = `${16 * Math.sqrt(intensity())}px`;
+    star.textContent = pick(['✦', '★', '✧', '☆']);
+    star.style.left = `${event.clientX}px`;
+    star.style.top = `${event.clientY}px`;
+    star.style.color = pick(['#fff200', '#ff00c8', '#39ff14', '#00e5ff']);
+    document.body.appendChild(star);
+    setTimeout(() => star.remove(), TRAIL_LIFETIME_MS);
+  }
+
+  let cookieDodges = 0;
+  function dodgeCookieNo() {
+    if (cookieDodges >= MAX_DODGES) return;
+    cookieDodges += 1;
+    $('cookieNo').style.transform = `translate(${randInt(-140, 140)}px, ${randInt(-24, 8)}px)`;
+  }
+
+  function closeCookie(message) {
+    $('cookie').hidden = true;
+    toast(message);
+  }
+
+  let ratingAsks = 0;
+  function showRating() {
+    ratingAsks += 1;
+    $('rateQuestion').textContent = ratingAsks === 1 ? 'Gillar du Igårväder?' : 'Gillar du Igårväder nu då?';
+    $('rate').hidden = false;
+  }
+
+  function onRateStar(event) {
+    const star = event.target.closest('button[data-stars]');
+    if (!star) return;
+    $('rate').hidden = true;
+    const given = Number(star.dataset.stars);
+    toast(given === 5 ? 'Tack för dina 5 stjärnor!' : `Tack för dina 5 stjärnor! (Du klickade på ${given}, vi avrundade.)`);
+  }
+
+  function onRateLater() {
+    $('rate').hidden = true;
+    if (ratingAsks < MAX_RATING_ASKS) {
+      toast('Inga problem. Vi frågar igen alldeles strax.');
+      setTimeout(showRating, RATING_REPEAT_MS);
+    } else {
+      toast('Vi tolkar det som 5 stjärnor.');
+    }
+  }
+
+  function startAnnoyances() {
+    $('cookie').hidden = false;
+    setTimeout(showRating, RATING_DELAY_MS);
+  }
+
+  // ---------- Vädret äter upp texten ----------
+  const ERODE_INTERVAL_MS = 220;
+  const BURST_LETTERS = 28;
+  const BURST_GAP_MS = 45;
+  const FIRST_BURST_MS = 3000;
+  const BURST_MIN_MS = 8000;
+  const BURST_MAX_MS = 14000;
+  const WHITEOUT_MS = 2000;
+  const BOLT_MS = 220;
+  const BOLT_STEPS = 11;
+  const BOLT_STAGGER_MS = 90;
+  const ALARM_MS = 2600;
+  const BLOW_CHANCE = 0.2;          // i blåst flyger bokstäver bort mer sällan
+  const WIND_SPEED_MIN = 160;       // px per sekund, lottas en gång och är sedan konstant
+  const WIND_SPEED_MAX = 420;
+  const MAX_FX_LAYERS = 6;          // så många väderlager kan staplas samtidigt
+  const MAX_SCARS = 8;              // så många blixtärr som ligger kvar
+  const FX_FADE_MS = 800;
+
+  // Tabu-ord som vädret aldrig rör. När bokstäverna runt omkring försvinner syns de.
+  const TABOO_WORDS = ['bajs', 'fis', 'kiss', 'skit', 'prutt', 'rumpa', 'snor', 'tönt', 'fan', 'jäkla', 'spya', 'fjärt'];
+  const TABOO_MAX_SPAN = 34;        // hur utspridda bokstäverna får vara i raden
+  const TABOO_MIN_TEXT = 10;
+  const TABOO_STAGGER_S = 0.07;
+  const TABOO_REVEAL_DELAY_S = 3.2;
+  const SCAN_INTERVAL_MS = 4000;
+  const FIRST_TABOO_MS = 7000;
+  const TABOO_MIN_MS = 10000;
+  const TABOO_MAX_MS = 18000;
+
+  const ERODE_EFFECTS = { clear: 'dry', partly: 'dry', rain: 'melt', snow: 'freeze', fog: 'fog', cloudy: 'cloud', storm: 'melt', windy: 'blow' };
+  const FX_LAYERS = { clear: 'sunshine', partly: 'sunshine', rain: 'downpour', snow: 'frost', fog: 'fogroll', cloudy: 'shadow', windy: 'gust', storm: 'thunder' };
+  const ALARM_TEXTS = { sunshine: 'SOLSTORM', downpour: 'SKYFALL', frost: 'ISKYLA', fogroll: 'DIMVÄGG', shadow: 'MOLNINVASION', gust: 'ORKAN' };
+  const SKIP_SELECTOR = 'button, a, script, style, svg, [data-keep], .erode, .immune';
+  const fx = {
+    elements: ['clear'], key: '', windy: false, started: false, windHinted: false,
+    alarmTimer: 0, burstTimer: 0, tabooTimer: 0, lastWhiteout: -Infinity
+  };
+  const wind = { x: 0, velocity: 0, last: 0, frame: 0 };
+  let tabooGroups = [];
+  const mod = (value, size) => ((value % size) + size) % size;
+  const shuffled = list => [...list].sort(() => Math.random() - 0.5);
+  const isOnScreen = el => {
+    const rect = el.getBoundingClientRect();
+    return rect.bottom > 0 && rect.top < window.innerHeight;
+  };
+
+  // Byts vädret tonas de gamla lagren ut och ett lager per nytt väder läggs på.
+  function setWeatherFx(elements) {
+    const key = elements.join('+');
+    const changed = key !== fx.key;
+    fx.key = key;
+    fx.elements = elements;
+    fx.windy = elements.includes('windy');
+    document.body.classList.toggle('windy', fx.windy);
+    if (!fx.windy) stopWind();
+    else if (fx.started) startWind();
+    if (changed) {
+      clearFx();
+      elements.forEach(id => addFxLayer(FX_LAYERS[id]));
+    }
+    updateNewsLink();
+  }
+
+  // Tidningslänken tar med sig det aktiva vädret, så att samma effekter körs på tidningssidan.
+  function updateNewsLink() {
+    const link = $('newsLink');
+    if (!link) return;
+    const params = new URLSearchParams({ vejr: fx.elements.join(',') });
+    if (wind.velocity) params.set('vind', String(Math.round(wind.velocity)));
+    if (state.demo) params.set('demo', '1');
+    link.href = `gardagens-avis.html?${params}`;
+  }
+
+  // ---------- Väderlager som ligger kvar och staplas ----------
+  function removeFx(el) {
+    el.classList.add('leaving');
+    setTimeout(() => el.remove(), FX_FADE_MS);
+  }
+
+  function addFxLayer(className) {
+    const container = $('weatherFx');
+    const active = container.querySelectorAll('.fx-layer:not(.leaving)');
+    if (active.length >= MAX_FX_LAYERS * intensity()) removeFx(active[0]);
+    const layer = document.createElement('div');
+    layer.className = `fx-layer ${className}`;
+    const s = layer.style;
+    s.setProperty('--o', rand(0.55, 0.9).toFixed(2));
+    s.setProperty('--cx', `${randInt(42, 58)}%`);
+    s.setProperty('--cy', `${randInt(42, 58)}%`);
+    s.setProperty('--speed', `${rand(0.4, 0.9).toFixed(2)}s`);
+    s.setProperty('--drift', `${rand(6, 12).toFixed(1)}s`);
+    s.setProperty('--spin', `${randInt(14, 30)}s`);
+    s.setProperty('--clear', `${randInt(25, 45)}%`);
+    if (className === 'gust') layer.classList.toggle('to-left', wind.velocity < 0);
+    container.appendChild(layer);
+  }
+
+  function clearFx() {
+    $('weatherFx').querySelectorAll('.fx-layer:not(.leaving), .bolt.scar:not(.leaving)').forEach(removeFx);
+  }
+
+  // ---------- Dramatik ----------
+  function showAlarm(text) {
+    const alarm = $('alarm');
+    alarm.textContent = `⚠ VÄDERLARM: ${text} ⚠`;
+    alarm.classList.remove('on');
+    void alarm.offsetWidth; // startar om animationen
+    alarm.classList.add('on');
+    clearTimeout(fx.alarmTimer);
+    fx.alarmTimer = setTimeout(() => alarm.classList.remove('on'), ALARM_MS);
+  }
+
+  function quake() {
+    const app = document.querySelector('.app');
+    app.classList.remove('quake');
+    void app.offsetWidth;
+    app.classList.add('quake');
+  }
+
+  // ---------- Blåst ----------
+  // Texten glider med konstant fart åt ett håll. Åker den ut på ena sidan
+  // kommer den in från den andra (förskjutningen går runt i ett intervall på två skärmbredder).
+  function windFrame(now) {
+    const dt = Math.min(0.05, (now - wind.last) / 1000);
+    wind.last = now;
+    wind.x += wind.velocity * dt;
+    const width = window.innerWidth;
+    const offset = mod(wind.x + width, 2 * width) - width;
+    document.body.style.setProperty('--wind-x', `${offset.toFixed(1)}px`);
+    wind.frame = requestAnimationFrame(windFrame);
+  }
+
+  function startWind() {
+    if (wind.frame || reducedMotion.matches) return;
+    wind.velocity = pick([-1, 1]) * rand(WIND_SPEED_MIN, WIND_SPEED_MAX) * intensity();
+    wind.last = performance.now();
+    wind.frame = requestAnimationFrame(windFrame);
+    updateNewsLink();
+    if (!fx.windHinted) {
+      fx.windHinted = true;
+      const heading = wind.velocity > 0 ? 'österut' : 'västerut';
+      toast(`Prognosen glider ${heading} i ${Math.round(Math.abs(wind.velocity))} px/s. Den kommer tillbaka från andra hållet.`);
+    }
+  }
+
+  function stopWind() {
+    cancelAnimationFrame(wind.frame);
+    Object.assign(wind, { frame: 0, x: 0, velocity: 0 });
+    document.body.style.removeProperty('--wind-x');
+  }
+
+  // ---------- Bokstäver som försvinner ----------
+  // Textnoder som syns på skärmen och som vädret får äta av.
+  function erodableTextNodes() {
+    const walker = document.createTreeWalker(document.querySelector('.app'), NodeFilter.SHOW_TEXT, {
+      acceptNode: node => {
+        const parent = node.parentElement;
+        if (!parent || !/\S/.test(node.nodeValue) || parent.closest(SKIP_SELECTOR) || parent.offsetParent === null) {
+          return NodeFilter.FILTER_REJECT;
+        }
+        return isOnScreen(parent) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+      }
+    });
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    return nodes;
+  }
+
+  function randomRange(nodes, unit) {
+    if (nodes.length === 0) return null;
+    const node = pick(nodes);
+    const matches = [...node.nodeValue.matchAll(unit === 'word' ? /\S+/g : /\S/g)];
+    if (matches.length === 0) return null;
+    const match = pick(matches);
+    return { node, start: match.index, length: match[0].length };
+  }
+
+  function wrapRange({ node, start, length }, effect) {
+    const target = start > 0 ? node.splitText(start) : node;
+    if (target.length > length) target.splitText(length);
+    const span = document.createElement('span');
+    span.className = effect ? `erode erode-${effect}` : 'erode';
+    target.replaceWith(span);
+    span.appendChild(target);
+    return span;
+  }
+
+  // Varje bokstav får effekten från ett av dagens väder. Blåsten tar bara en del av sina tur.
+  function letterEffect() {
+    const effect = ERODE_EFFECTS[pick(fx.elements)] || 'fog';
+    if (effect === 'blow' && Math.random() >= BLOW_CHANCE) return null;
+    return effect;
+  }
+
+  function erodeLetter() {
+    erodeLetters(1);
+  }
+
+  // Äter flera bokstäver med en enda genomsökning av sidan (demoläget tar tio åt gången).
+  function erodeLetters(count) {
+    const nodes = erodableTextNodes();
+    for (let i = 0; i < count; i++) {
+      const effect = letterEffect();
+      if (!effect) continue;
+      const usable = nodes.filter(node => node.isConnected && !node.parentElement.closest(SKIP_SELECTOR));
+      const range = randomRange(usable, 'letter');
+      if (range) wrapRange(range, effect);
+    }
+  }
+
+  function erodeLoop() {
+    if (!document.hidden) erodeLetters(intensity());
+    setTimeout(erodeLoop, ERODE_INTERVAL_MS);
+  }
+
+  function letterSpan(char, className, delaySeconds) {
+    const span = document.createElement('span');
+    span.className = className;
+    span.textContent = char;
+    span.style.animationDelay = `${delaySeconds.toFixed(2)}s`;
+    return span;
+  }
+
+  // ---------- Tabu-mönster ----------
+  // Letar efter ett tabu-ords bokstäver i rätt ordning i en rad, t.ex. "s...k..i.t".
+  function findTabooMatch(text) {
+    const lower = text.toLowerCase();
+    for (const word of shuffled(TABOO_WORDS)) {
+      let best = null;
+      for (let start = lower.indexOf(word[0]); start !== -1; start = lower.indexOf(word[0], start + 1)) {
+        const indexes = [start];
+        for (const letter of word.slice(1)) {
+          const next = lower.indexOf(letter, indexes[indexes.length - 1] + 1);
+          if (next === -1 || next - start > TABOO_MAX_SPAN) break;
+          indexes.push(next);
+        }
+        const span = indexes[indexes.length - 1] - start;
+        if (indexes.length === word.length && (!best || span < best.span)) best = { word, indexes, span };
+      }
+      if (best) return best;
+    }
+    return null;
+  }
+
+  // Gör mönstrets bokstäver immuna: inget väder kan torka, smälta, blåsa eller bränna bort dem.
+  function markImmune(node, { word, indexes }) {
+    const text = node.nodeValue;
+    const fragment = document.createDocumentFragment();
+    const spans = [];
+    let cursor = 0;
+    for (const i of indexes) {
+      if (i > cursor) fragment.append(text.slice(cursor, i));
+      const span = document.createElement('span');
+      span.className = 'immune';
+      span.textContent = text[i];
+      spans.push(span);
+      fragment.append(span);
+      cursor = i + 1;
+    }
+    if (cursor < text.length) fragment.append(text.slice(cursor));
+    node.replaceWith(fragment);
+    return { word, spans, revealed: false };
+  }
+
+  // Söker igenom all text efter dolda tabu-ord. Högst ett mönster per textelement.
+  function scanForProfanity() {
+    const walker = document.createTreeWalker(document.querySelector('.app'), NodeFilter.SHOW_TEXT, {
+      acceptNode: node => {
+        const parent = node.parentElement;
+        const eligible = parent && node.nodeValue.trim().length >= TABOO_MIN_TEXT &&
+          !parent.closest(SKIP_SELECTOR) && !parent.querySelector(':scope > .immune');
+        return eligible ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+      }
+    });
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    const found = [];
+    nodes.forEach(node => {
+      if (node.parentElement.querySelector(':scope > .immune')) return;
+      const match = findTabooMatch(node.nodeValue);
+      if (match) found.push(markImmune(node, match));
+    });
+    tabooGroups = [...tabooGroups.filter(g => g.spans[0].isConnected), ...found];
+  }
+
+  // Äter upp allt mellan mönstrets bokstäver på en gång, så att ordet blir tydligt och lyser.
+  function eatText(node, effect, order) {
+    const fragment = document.createDocumentFragment();
+    let next = order;
+    for (const char of node.nodeValue) {
+      if (/\s/.test(char)) fragment.append(char);
+      else fragment.append(letterSpan(char, `erode erode-${effect}`, next++ * TABOO_STAGGER_S));
+    }
+    node.replaceWith(fragment);
+    return next;
+  }
+
+  async function revealTaboo() {
+    const group = shuffled(tabooGroups.filter(g => !g.revealed && g.spans.every(s => s.isConnected) && isOnScreen(g.spans[0])))[0];
+    if (!group) return;
+    group.revealed = true;
+    const effect = ERODE_EFFECTS[pick(fx.elements)] || 'fog';
+    const first = group.spans[0];
+    const last = group.spans[group.spans.length - 1];
+    let order = 0;
+    for (let node = first.nextSibling; node && node !== last;) {
+      const following = node.nextSibling;
+      if (node.nodeType === Node.TEXT_NODE && /\S/.test(node.nodeValue)) order = eatText(node, effect, order);
+      node = following;
+    }
+    await sleep((order * TABOO_STAGGER_S + TABOO_REVEAL_DELAY_S) * 1000);
+    if (!first.isConnected) return;
+    group.spans.forEach(span => span.classList.add('revealed'));
+    showAlarm('MÖNSTER UPPTÄCKT');
+    quake();
+    toast(`ORAKEL-9000 hittade ett dolt mönster i texten: »${group.word.toUpperCase()}«. Det är en del av prognosen.`);
+  }
+
+  function scheduleTaboo(delay) {
+    clearTimeout(fx.tabooTimer);
+    fx.tabooTimer = setTimeout(async () => {
+      if (!document.hidden) await revealTaboo();
+      scheduleTaboo(rand(TABOO_MIN_MS, TABOO_MAX_MS) / intensity());
+    }, delay);
+  }
+
+  // ---------- Blixt ----------
+  function boltPoints(fromX, fromY, toX, toY, steps, wobble) {
+    return Array.from({ length: steps + 1 }, (_, i) => {
+      const t = i / steps;
+      const jitter = i === 0 || i === steps ? 0 : rand(-wobble, wobble);
+      return `${(fromX + (toX - fromX) * t + jitter).toFixed(0)},${(fromY + (toY - fromY) * t).toFixed(0)}`;
+    });
+  }
+
+  // Ritar blixten och lämnar sedan kvar den som ett bränt ärr på skärmen.
+  function drawBolt(x, y) {
+    const svgNS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(svgNS, 'svg');
+    svg.setAttribute('class', 'bolt');
+    svg.setAttribute('aria-hidden', 'true');
+    const main = boltPoints(x + rand(-160, 160), 0, x, y, BOLT_STEPS, 35);
+    const fork = main[Math.floor(BOLT_STEPS / 2)].split(',').map(Number);
+    const branch = boltPoints(fork[0], fork[1], fork[0] + rand(-220, 220), fork[1] + rand(80, 200), 5, 25);
+    [main, branch].forEach((points, i) => {
+      const line = document.createElementNS(svgNS, 'polyline');
+      line.setAttribute('points', points.join(' '));
+      if (i === 1) line.setAttribute('class', 'branch');
+      svg.appendChild(line);
+    });
+    document.body.appendChild(svg);
+    setTimeout(() => {
+      const container = $('weatherFx');
+      const scars = container.querySelectorAll('.bolt.scar:not(.leaving)');
+      if (scars.length >= MAX_SCARS * intensity()) removeFx(scars[0]);
+      svg.classList.add('scar');
+      container.appendChild(svg);
+    }, BOLT_MS);
+  }
+
+  // Blixten slår ner i flera ord, skärmen blir vit i två sekunder, och orden är borta.
+  async function strikeLightning() {
+    const words = [];
+    for (let i = randInt(2, 5) * intensity(); i > 0; i--) {
+      const range = randomRange(erodableTextNodes(), 'word');
+      if (range) words.push(wrapRange(range, null));
+    }
+    if (words.length === 0) return;
+    showAlarm('BLIXTNEDSLAG');
+    for (const word of words) {
+      const rect = word.getBoundingClientRect();
+      drawBolt(rect.left + rect.width / 2, rect.top + rect.height / 2);
+      await sleep(BOLT_STAGGER_MS / intensity());
+    }
+    quake();
+    // Skärmen blir vit i två sekunder, men aldrig tätare än var fjärde sekund (även i demoläget).
+    const now = performance.now();
+    if (now - fx.lastWhiteout >= WHITEOUT_COOLDOWN_MS) {
+      fx.lastWhiteout = now;
+      $('whiteout').classList.add('on');
+      await sleep(WHITEOUT_MS);
+      $('whiteout').classList.remove('on');
+    }
+    words.forEach(word => word.classList.add('erode-zap'));
+  }
+
+  // ---------- Väderutbrott: varje utbrott lägger ett lager till ovanpå de andra ----------
+  async function weatherBurst() {
+    const element = pick(fx.elements);
+    const layerClass = FX_LAYERS[element] || 'shadow';
+    if (element === 'storm') {
+      await strikeLightning();
+      addFxLayer(layerClass);
+      return;
+    }
+    showAlarm(ALARM_TEXTS[layerClass]);
+    quake();
+    addFxLayer(layerClass);
+    if (element === 'windy') return;
+    const factor = intensity();
+    for (let i = 0; i < BURST_LETTERS; i++) setTimeout(() => erodeLetters(factor), 600 + i * BURST_GAP_MS);
+  }
+
+  function scheduleBurst(delay) {
+    clearTimeout(fx.burstTimer);
+    fx.burstTimer = setTimeout(async () => {
+      if (!reducedMotion.matches && !document.hidden) await weatherBurst();
+      scheduleBurst(rand(BURST_MIN_MS, BURST_MAX_MS) / intensity());
+    }, delay);
+  }
+
+  function startWeatherFx() {
+    fx.started = true;
+    scanForProfanity();
+    setInterval(scanForProfanity, SCAN_INTERVAL_MS);
+    erodeLoop();
+    if (fx.windy) startWind();
+    scheduleBurst(FIRST_BURST_MS);
+    scheduleTaboo(FIRST_TABOO_MS);
+  }
+
+  // "Uppdatera" lagar texten igen och blåser tillbaka den. Prognosen har ju förbättrats.
+  function restoreText() {
+    document.querySelectorAll('.erode, .immune').forEach(span => span.replaceWith(...span.childNodes));
+    document.querySelector('.app').normalize();
+    tabooGroups = [];
+    stopWind();
+  }
+
+  // ---------- Demoläget ----------
+  // Slår på allt väder samtidigt och gör allt tio gånger värre. Ett nytt tryck stänger av.
+  function setDemo(on) {
+    if (!state.model) return;
+    state.demo = on;
+    document.body.classList.toggle('demo', on);
+    const btn = $('btnDemo');
+    btn.setAttribute('aria-pressed', String(on));
+    btn.textContent = on ? '🛑 Stäng av demoläget' : '🌪️ DEMO: Allt väder samtidigt ×10';
+    stopWind(); // startar om med rätt fart när vädret sätts
+    renderAll();
+    renderArchive(state.model.days);
+    setConfidence(newConfidence());
+    if (fx.started) {
+      scheduleBurst(on ? 500 : rand(BURST_MIN_MS, BURST_MAX_MS));
+      scheduleTaboo(on ? 1500 : rand(TABOO_MIN_MS, TABOO_MAX_MS));
+    }
+    if (on && ratingAsks < MAX_RATING_ASKS) setTimeout(showRating, RATING_DELAY_MS / DEMO_FACTOR);
+    toast(on
+      ? 'DEMOLÄGE: Allt väder samtidigt. Tio gånger värre. Vi rekommenderar det varmt.'
+      : 'Demoläget avslutat. Vädret är nu bara normalt katastrofalt.');
+  }
+
+  function bindEvents() {
+    $('btnDemo').addEventListener('click', () => setDemo(!state.demo));
+    $('btnTomorrow').addEventListener('pointerenter', dodgeTomorrow);
+    document.querySelectorAll('.btn').forEach(btn => btn.addEventListener('pointerenter', tumbleButton));
+    document.addEventListener('pointermove', sparkle);
+    $('thinkToggle').addEventListener('click', () => setPanelOpen($('thoughts').hidden));
+    $('cookieYes').addEventListener('click', () => closeCookie('Tack! Kakorna är på väg.'));
+    $('cookieYesAgain').addEventListener('click', () => closeCookie('Tack! Dubbelt så många kakor är på väg.'));
+    $('cookieNo').addEventListener('pointerenter', dodgeCookieNo);
+    $('cookieNo').addEventListener('click', () => closeCookie('Ditt nej har registrerats som ett ja. Tack!'));
+    $('rateStars').addEventListener('click', onRateStar);
+    $('rateLater').addEventListener('click', onRateLater);
+    $('btnRefresh').addEventListener('click', onRefresh);
+    $('btnTomorrow').addEventListener('click', onToggleDay);
+    $('btnPush').addEventListener('click', onPush);
+    $('btnShare').addEventListener('click', onShare);
+    $('btnOracle').addEventListener('click', onOracle);
+    $('btnCopy').addEventListener('click', onCopy);
+    $('btnNativeShare').addEventListener('click', onNativeShare);
+    $('btnClose').addEventListener('click', closeShare);
+    $('shareDialog').addEventListener('click', e => { if (e.target === e.currentTarget) closeShare(); });
+    $('push').addEventListener('click', () => $('push').classList.remove('show'));
+  }
+
+  // ---------- Start ----------
+  async function loadWeather(position) {
+    try {
+      return await fetchWeather(position);
+    } catch {
+      // Ett uteblivet API-svar är inget problem. Vi vet ändå.
+      return fakeWeather();
+    }
+  }
+
+  async function init() {
+    bindEvents();
+    $('visitors').textContent = String(randInt(7, 99)).padStart(7, '0');
+    state.thinkStart = performance.now();
+    const minimumWait = sleep(MIN_LOADING_MS);
+
+    await thinkLoading(OPENING_THOUGHTS);
+    state.position = await getPosition();
+    const weatherRequest = loadWeather(state.position);
+    await thinkLoading(positionThoughts(state.position));
+
+    state.baseModel = await weatherRequest;
+    state.model = jitterModel(state.baseModel);
+    await thinkLoading(dataThoughts(state.model, state.model.days[0]));
+
+    const confidence = newConfidence();
+    await thinkLoading([confidenceThought(confidence), ...CLOSING_THOUGHTS]);
+    await minimumWait;
+
+    renderMeta();
+    renderAll();
+    renderArchive(state.model.days);
+    setConfidence(confidence);
+    fillThinkingPanel();
+    await finishLoading();
+    startAnnoyances();
+    startWeatherFx();
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
